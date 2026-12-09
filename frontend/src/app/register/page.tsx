@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import AnnouncementBar from '@/components/AnnouncementBar';
 import Navbar from '@/components/Navbar';
 import PageHeader from '@/components/PageHeader';
@@ -26,15 +26,17 @@ import {
 import { useAuth, UserRole } from '@/context/AuthContext';
 import { api } from '@/lib/api';
 
-export default function RegisterPage() {
+function RegisterContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTarget = searchParams.get('redirect');
   const { register } = useAuth();
 
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
     password: '',
-    role: 'Author & Presenter' as UserRole,
+    role: 'Author' as UserRole,
     organization: '',
     designation: '',
     mobileNumber: '',
@@ -89,6 +91,8 @@ export default function RegisterPage() {
             organization: formData.organization
           }
         }).catch(err => console.warn('Email dispatch notice:', err));
+      } else {
+        alert(res.message || 'Registration failed. Please check your details.');
       }
     } catch {
       alert('Registration failed. Please check inputs.');
@@ -176,7 +180,7 @@ export default function RegisterPage() {
               </Link>
 
               <Link
-                href="/registration"
+                href={redirectTarget && redirectTarget.startsWith('/') ? redirectTarget : '/registration'}
                 className="p-5 bg-gradient-to-br from-red-50 to-orange-50 hover:from-red-100 hover:to-orange-100 border-2 border-red-300 rounded-2xl transition-all shadow-xs group flex flex-col justify-between"
               >
                 <div>
@@ -187,14 +191,14 @@ export default function RegisterPage() {
                     <CreditCard className="w-5 h-5 text-red-700" />
                   </div>
                   <h4 className="font-extrabold text-slate-900 text-base group-hover:text-red-900">
-                    Step 4: Book Delegate Pass &amp; Pay &rarr;
+                    {redirectTarget ? 'Continue to Payment Portal →' : 'Step 4: Select Pass & Pay via UPI / Bank →'}
                   </h4>
                   <p className="text-xs text-slate-600 mt-1">
-                    Select your pass category (Member ₹4,720 / Non-Member ₹7,670 / Student ₹1,770) and pay online or later.
+                    Select your pass category (Member ₹4,720 / Non-Member ₹7,670 / Student ₹1,770) and submit payment details via the official Google Form for admin verification.
                   </p>
                 </div>
                 <div className="mt-4 text-xs font-bold text-red-800 flex items-center gap-1">
-                  <span>View Pass Packages</span>
+                  <span>{redirectTarget ? 'Go to Payment Portal' : 'View Pass Packages'}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </div>
               </Link>
@@ -404,5 +408,13 @@ export default function RegisterPage() {
 
       <Footer />
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-500">Loading registration...</div>}>
+      <RegisterContent />
+    </Suspense>
   );
 }

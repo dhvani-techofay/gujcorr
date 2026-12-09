@@ -81,6 +81,7 @@ export const api = {
       const res = await fetch(`/api/registrations?_t=${Date.now()}`, {
         method: 'GET',
         cache: 'no-store',
+        credentials: 'include',
         headers: { 
           'Content-Type': 'application/json',
           'Cache-Control': 'no-cache, no-store, must-revalidate',
@@ -928,6 +929,95 @@ export const api = {
         } catch {}
       }
       return data;
+    } catch (err: any) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  // 8. Authenticated Payment & Admin Payment Verification Operations
+  async getMyPaymentStatus(): Promise<{ success: boolean; status?: number; data?: any; message?: string }> {
+    try {
+      const res = await fetch(`/api/payments?_t=${Date.now()}`, {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'include'
+      });
+      const json = await res.json();
+      return { ...json, status: res.status };
+    } catch (err: any) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async submitPaymentVerification(payload: {
+    categoryId: string;
+    mobileNumber: string;
+    organization: string;
+    paymentMethod: string;
+    transactionId: string;
+    paymentDate: string;
+    screenshotData?: string | null;
+    screenshotName?: string | null;
+    googleFormSubmitted: boolean;
+  }): Promise<{ success: boolean; status?: number; data?: any; message?: string }> {
+    try {
+      const res = await fetch('/api/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(payload)
+      });
+      const json = await res.json();
+      return { ...json, status: res.status };
+    } catch (err: any) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async getAdminPayments(status: string = 'all', search: string = ''): Promise<{ success: boolean; data?: any[]; summary?: any; message?: string }> {
+    try {
+      const params = new URLSearchParams();
+      if (status && status !== 'all') params.set('status', status);
+      if (search) params.set('search', search);
+      params.set('_t', String(Date.now()));
+      const res = await fetch(`/api/admin/payments?${params.toString()}`, {
+        method: 'GET',
+        cache: 'no-store',
+        credentials: 'include'
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async verifyAdminPayment(
+    paymentId: string,
+    decision: 'Approved' | 'Rejected' | 'Pending Verification' | 'Not Paid',
+    adminRemarks?: string
+  ): Promise<{ success: boolean; data?: any; message?: string }> {
+    try {
+      const res = await fetch('/api/admin/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ paymentId, decision, adminRemarks })
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, message: err.message };
+    }
+  },
+
+  async importGoogleSheetCsvPayments(rows: any[]): Promise<{ success: boolean; message?: string }> {
+    try {
+      const res = await fetch('/api/admin/payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ action: 'import_csv_rows', rows })
+      });
+      return await res.json();
     } catch (err: any) {
       return { success: false, message: err.message };
     }

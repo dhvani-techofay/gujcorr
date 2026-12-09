@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { 
   Shield, 
   Mail, 
@@ -34,8 +34,10 @@ const ROLE_OPTIONS: { role: UserRole; label: string; icon: any; color: string }[
   { role: 'Admin', label: 'Secretariat Admin', icon: ShieldCheck, color: 'text-red-700 bg-red-50 border-red-200' },
 ];
 
-export default function LoginPage() {
+function LoginContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const redirectTarget = searchParams.get('redirect');
   const { login } = useAuth();
 
   const [email, setEmail] = useState('');
@@ -60,7 +62,9 @@ export default function LoginPage() {
     try {
       const res = await login(email, password, selectedRole);
       if (res.success) {
-        if (selectedRole === 'Admin') {
+        if (redirectTarget && redirectTarget.startsWith('/') && selectedRole !== 'Admin') {
+          router.push(redirectTarget);
+        } else if (selectedRole === 'Admin') {
           router.push('/admin');
         } else if (selectedRole === 'Author') {
           router.push('/call-for-papers');
@@ -213,7 +217,7 @@ export default function LoginPage() {
           {/* Bottom Link to Register */}
           <div className="text-center pt-2 border-t border-slate-100 text-xs text-slate-500">
             Don&apos;t have a conference account yet?{' '}
-            <Link href="/register" className="text-red-600 font-extrabold hover:underline">
+            <Link href={redirectTarget ? `/register?redirect=${encodeURIComponent(redirectTarget)}` : '/register'} className="text-red-600 font-extrabold hover:underline">
               Create a free account &rarr;
             </Link>
           </div>
@@ -223,5 +227,13 @@ export default function LoginPage() {
 
       <Footer />
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-500">Loading sign in...</div>}>
+      <LoginContent />
+    </Suspense>
   );
 }

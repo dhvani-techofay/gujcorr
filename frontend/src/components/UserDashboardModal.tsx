@@ -149,8 +149,8 @@ export default function UserDashboardModal({ isOpen, onClose, initialTab = 'dele
                 <div key={reg.id} className="bg-slate-50 p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
                   <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
-                      <span className="text-[10px] font-black uppercase tracking-wider bg-red-600 text-white px-2 py-0.5 rounded">
-                        Confirmed Pass
+                      <span className="text-[10px] font-black uppercase tracking-wider bg-slate-900 text-white px-2 py-0.5 rounded">
+                        {reg.status || 'Not Paid'}
                       </span>
                       <h4 className="text-lg font-extrabold text-slate-900 mt-1">{reg.fullName}</h4>
                       <p className="text-xs font-bold text-teal-800">{reg.designation} &bull; {reg.organization}</p>
@@ -170,7 +170,7 @@ export default function UserDashboardModal({ isOpen, onClose, initialTab = 'dele
                   </div>
 
                   <div className="pt-3 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-600">
-                    <span>Paid: ₹{reg.totalAmount?.toLocaleString()} (incl. GST)</span>
+                    <span>Fee: ₹{reg.totalAmount?.toLocaleString('en-IN')} (incl. GST) &bull; {reg.status || 'Not Paid'}</span>
                     <button
                       onClick={() => window.print()}
                       className="font-bold text-red-600 hover:underline flex items-center gap-1 cursor-pointer"

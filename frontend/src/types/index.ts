@@ -105,10 +105,45 @@ export interface PaperSubmission {
   isPresentingAuthor?: boolean;
 }
 
+export type PaymentVerificationStatus =
+  | 'Not Paid'
+  | 'Pending Verification'
+  | 'Approved'
+  | 'Rejected';
+
+export interface PaymentRecord {
+  id: string;
+  userId?: string;
+  ticketId?: string;
+  fullName: string;
+  email: string;
+  mobileNumber: string;
+  organization: string;
+  categoryId: string;
+  categoryName: string;
+  baseAmount: number;
+  gstAmount: number;
+  amountPaid: number;
+  paymentMethod: string;
+  transactionId: string;
+  paymentDate: string;
+  screenshotData?: string;
+  screenshotName?: string;
+  googleFormSubmitted: boolean;
+  paymentStatus: PaymentVerificationStatus;
+  registrationStatus: 'Not Paid' | 'Pending Verification' | 'Confirmed' | 'Rejected' | string;
+  adminRemarks?: string;
+  verifiedBy?: string;
+  verifiedAt?: string;
+  submittedAt: string;
+  updatedAt: string;
+}
+
 export interface DelegateRegistration {
   id: string;
   registrationDate: string;
-  status: 'Pending Payment' | 'Confirmed' | 'Confirmed & Paid' | 'Provisional (Unpaid)' | 'Attended' | string;
+  status: 'Not Paid' | 'Pending Verification' | 'Confirmed' | 'Rejected' | 'Pending Payment' | 'Confirmed & Paid' | 'Provisional (Unpaid)' | 'Attended' | string;
+  paymentStatus?: PaymentVerificationStatus;
   ticketId: string;
   fullName: string;
   gender: string;
@@ -127,11 +162,13 @@ export interface DelegateRegistration {
   baseAmount: number;
   gstAmount: number;
   totalAmount: number;
-  paymentMethod: 'Bank Transfer / NEFT' | 'UPI / QR' | 'Credit / Debit Card (Online)' | 'Pay Later / Pending Verification' | string;
+  paymentMethod: 'UPI / QR Code' | 'Bank Transfer (NEFT / RTGS / IMPS)' | 'Bank Transfer / NEFT' | 'UPI / QR' | 'Pay Later / Pending Verification' | string;
   transactionReference?: string;
   transactionRef?: string;
+  paymentDate?: string;
   paymentProofFileName?: string;
   paymentProofUrl?: string;
+  adminRemarks?: string;
   qrCodeUrl?: string;
 }
 

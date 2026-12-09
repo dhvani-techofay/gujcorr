@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { api } from '@/lib/api';
-import RazorpayModal, { RazorpayPaymentResult } from './RazorpayModal';
 
 interface BoothData {
   id: string;
@@ -187,9 +186,7 @@ export default function InteractiveFloorPlan() {
   const [booths, setBooths] = useState<BoothData[]>(INITIAL_BOOTHS);
   const [selectedBooth, setSelectedBooth] = useState<BoothData | null>(null);
   const [bookingStep, setBookingStep] = useState<'details' | 'form' | 'success'>('details');
-  const [paymentChoice, setPaymentChoice] = useState<'online' | 'wire'>('wire');
   const [filterType, setFilterType] = useState<string>('All');
-  const [isRazorpayOpen, setIsRazorpayOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
   const [bookingForm, setBookingForm] = useState({
@@ -268,18 +265,7 @@ export default function InteractiveFloorPlan() {
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedBooth) return;
-
-    if (paymentChoice === 'online') {
-      alert("Online Payment Gateway Notice: Online payment is currently in Demo mode and not active (Coming Soon). Please use 'Register Now & Pay Later' / Bank Wire Transfer.\n\nYour reservation will be safely created as Pending Wire Transfer.");
-      finalizeBooking('Pending Wire Transfer (Proforma Issued)');
-    } else {
-      finalizeBooking('Pending Wire Transfer (Proforma Issued)');
-    }
-  };
-
-  const handleRazorpaySuccess = (result: RazorpayPaymentResult) => {
-    setIsRazorpayOpen(false);
-    finalizeBooking('Confirmed & Paid (Razorpay)', result.razorpay_payment_id);
+    finalizeBooking('Pending Wire Transfer (Proforma Issued)');
   };
 
   const finalizeBooking = (status: string, txnRef?: string) => {
@@ -304,8 +290,8 @@ export default function InteractiveFloorPlan() {
       gstAmount: selectedBooth.gstAmount,
       totalPrice: selectedBooth.totalPrice,
       paymentStatus: isPaid ? 'Paid' : 'Pending',
-      paymentMethod: isPaid ? 'Razorpay Online' : 'Wire Transfer / NEFT',
-      transactionRef: txnRef || (isPaid ? 'RZP-EXH-' + Math.random().toString(36).substring(2, 8).toUpperCase() : 'UNPAID-PROFORMA'),
+      paymentMethod: 'Bank Wire Transfer / UPI (Manual Verification)',
+      transactionRef: txnRef || 'UNPAID-PROFORMA',
       bookedAt: new Date().toISOString()
     };
 
@@ -737,45 +723,14 @@ export default function InteractiveFloorPlan() {
                     />
                   </div>
 
-                  {/* Payment Selection Options */}
+                  {/* Payment Method Info */}
                   <div className="pt-2">
-                    <label className="block text-[11px] font-bold text-slate-700 mb-2">Select Payment Method:</label>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div
-                        onClick={() => {
-                          alert("Online Payment Gateway Notice: Online payment is currently in Demo mode and not active (Coming Soon). Please use 'Register Now & Pay Later' / Bank Wire Transfer.\n\nYour reservation will be safely created as Pending Wire Transfer.");
-                          setPaymentChoice('wire');
-                        }}
-                        className="p-3 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/80 cursor-pointer flex flex-col justify-between transition-all"
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <CreditCard className="w-4 h-4 text-slate-400" />
-                            <span className="text-xs font-extrabold text-slate-600">Instant Online</span>
-                          </div>
-                          <span className="text-[9px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded border border-amber-300">
-                            Demo / Coming Soon
-                          </span>
-                        </div>
-                        <span className="text-[10px] text-slate-400 mt-1">Online checkout coming soon</span>
+                    <div className="p-3 rounded-2xl border border-teal-200 bg-teal-50/50 flex items-center gap-3">
+                      <FileText className="w-4 h-4 text-teal-700 shrink-0" />
+                      <div>
+                        <div className="text-xs font-extrabold text-slate-900">Bank Wire Transfer / Official UPI</div>
+                        <div className="text-[10px] text-slate-600">Proforma invoice &amp; Union Bank of India remittance details will be issued.</div>
                       </div>
-
-                      <label className={`p-3 rounded-2xl border-2 cursor-pointer flex flex-col justify-between transition-all ${
-                        paymentChoice === 'wire' ? 'border-red-600 bg-red-50/50' : 'border-slate-200 bg-white hover:bg-slate-50'
-                      }`}>
-                        <input
-                          type="radio"
-                          name="paymentChoice"
-                          className="sr-only"
-                          checked={paymentChoice === 'wire'}
-                          onChange={() => setPaymentChoice('wire')}
-                        />
-                        <div className="flex items-center gap-2">
-                          <FileText className="w-4 h-4 text-teal-700" />
-                          <span className="text-xs font-extrabold text-slate-900">Bank Wire Transfer</span>
-                        </div>
-                        <span className="text-[10px] text-slate-500 mt-1">Issue Proforma Invoice</span>
-                      </label>
                     </div>
                   </div>
 
@@ -794,7 +749,7 @@ export default function InteractiveFloorPlan() {
                     disabled={isProcessing}
                     className="bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs sm:text-sm px-6 py-3 rounded-xl shadow-xs transition-colors cursor-pointer"
                   >
-                    {paymentChoice === 'online' ? `Pay ₹${selectedBooth.totalPrice.toLocaleString('en-IN')} & Confirm` : 'Confirm Reservation'}
+                    Confirm Reservation
                   </button>
                 </div>
               </form>
@@ -837,22 +792,6 @@ export default function InteractiveFloorPlan() {
 
           </div>
         </div>
-      )}
-
-      {/* Razorpay Checkout Gateway Modal */}
-      {selectedBooth && (
-        <RazorpayModal
-          isOpen={isRazorpayOpen}
-          onClose={() => setIsRazorpayOpen(false)}
-          onSuccess={handleRazorpaySuccess}
-          amount={selectedBooth.totalPrice}
-          description={`Exhibition Stall #${selectedBooth.number} (${selectedBooth.type})`}
-          prefill={{
-            name: bookingForm.contactPerson,
-            email: bookingForm.email,
-            contact: bookingForm.mobile
-          }}
-        />
       )}
 
     </div>

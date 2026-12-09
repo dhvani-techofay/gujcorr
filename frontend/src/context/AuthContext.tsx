@@ -166,8 +166,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { success: true };
       }
 
-      // If server returned a rate limit or explicit error
-      if (serverRes.status === 429) {
+      // If server returned a rate limit, disabled account, or invalid password for existing account, stop immediately
+      if (serverRes.status === 429 || serverRes.status === 403 || serverJson.code === 'INVALID_PASSWORD') {
         setIsLoading(false);
         return { success: false, message: serverJson.message };
       }
@@ -179,6 +179,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         'Secretariat Staff',
         'Finance Staff',
         'Paper Coordinator',
+        'Reviewer',
+        'Content Editor',
         'Admin'
       ].includes(requestedRole);
 
@@ -190,47 +192,70 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
       }
 
-      // 3. For public attendees/authors (Delegate, Author, Exhibitor), check registered local attendees
-      if (typeof window !== 'undefined') {
+      // 3. For public attendees/authors (Delegate, Author, Exhibitor) not yet in DB, migrate/create server session cleanly
+      if (typeof window !== 'undefined' && password && password.length >= 4) {
         const storedUsersRaw = localStorage.getItem('gujcorr_registered_users');
         const registeredUsers: UserProfile[] = storedUsersRaw ? JSON.parse(storedUsersRaw) : [];
-        let matched = registeredUsers.find(u => u.email.toLowerCase() === email.toLowerCase());
+        let matched = registeredUsers.find(u => u.email.toLowerCase() === email.trim().toLowerCase());
 
-        if (matched) {
-          // Force non-staff role
-          matched.role = (['Delegate', 'Author', 'Speaker', 'Exhibitor', 'Sponsor'].includes(matched.role) 
-            ? matched.role 
-            : 'Delegate') as UserRole;
-          matched.fullName = cleanFullName(matched.fullName);
-          setUser(matched);
-          localStorage.setItem('gujcorr_auth_user', JSON.stringify(matched));
-          setIsLoading(false);
-          return { success: true };
-        } else if (password && password.length >= 4) {
-          // Create participant profile
-          const participant: UserProfile = {
-            id: 'usr-' + Math.random().toString(36).substring(2, 9),
-            email: email.trim().toLowerCase(),
-            fullName: cleanFullName(email.split('@')[0].replace('.', ' ').replace(/\b\w/g, l => l.toUpperCase())),
-            title: 'Mr.',
-            role: requestedRole,
-            organization: '',
-            designation: '',
-            mobileNumber: '',
-            city: '',
-            country: 'India',
-            membershipType: 'Non-Member',
-            registeredAt: new Date().toISOString().split('T')[0],
-            ticketId: 'GUJ27-' + (requestedRole.toUpperCase().slice(0, 3) || 'DEL') + '-' + Math.floor(100000 + Math.random() * 900000),
-            passTier: 'Delegate Pass'
-          };
-          registeredUsers.push(participant);
-          localStorage.setItem('gujcorr_registered_users', JSON.stringify(registeredUsers));
-          setUser(participant);
-          localStorage.setItem('gujcorr_auth_user', JSON.stringify(participant));
-          setIsLoading(false);
-          return { success: true };
+        const participantProfile: UserProfile = matched
+          ? {
+              ...matched,
+              role: (['Delegate', 'Author', 'Speaker', 'Exhibitor', 'Sponsor'].includes(matched.role)
+                ? matched.role
+                : 'Delegate') as UserRole,
+              fullName: cleanFullName(matched.fullName)
+            }
+          : {
+              id: 'usr-' + Math.random().toString(36).substring(2, 9),
+              email: email.trim().toLowerCase(),
+              fullName: cleanFullName(email.split('@')[0].replace('.', ' ').replace(/\b\w/g, l => l.toUpperCase())),
+              title: 'Mr.',
+              role: requestedRole,
+              organization: '',
+              designation: '',
+              mobileNumber: '',
+              city: '',
+              country: 'India',
+              membershipType: 'Non-Member',
+              registeredAt: new Date().toISOString().split('T')[0],
+              ticketId: 'GUJ27-' + (requestedRole.toUpperCase().slice(0, 3) || 'DEL') + '-' + Math.floor(100000 + Math.random() * 900000),
+              passTier: 'Delegate Pass'
+            };
+
+        // Establish genuine HTTP-only server session cookie via /api/auth/register
+        try {
+          const regRes = await fetch('/api/auth/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              email: participantProfile.email,
+              password,
+              fullName: participantProfile.fullName,
+              role: participantProfile.role
+            }),
+            credentials: 'include'
+          });
+          if (regRes.ok) {
+            const regJson = await regRes.json();
+            if (regJson.user) {
+              participantProfile.id = regJson.user.id;
+              participantProfile.fullName = cleanFullName(regJson.user.fullName);
+              participantProfile.role = regJson.user.role;
+            }
+          }
+        } catch {
+          // ignore network fallback
         }
+
+        if (!matched) {
+          registeredUsers.push(participantProfile);
+          localStorage.setItem('gujcorr_registered_users', JSON.stringify(registeredUsers));
+        }
+        setUser(participantProfile);
+        localStorage.setItem('gujcorr_auth_user', JSON.stringify(participantProfile));
+        setIsLoading(false);
+        return { success: true };
       }
 
       setIsLoading(false);
@@ -273,9 +298,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       membershipType: userData.membershipType || 'Non-Member',
       membershipNumber: userData.membershipNumber,
       registeredAt: new Date().toISOString().split('T')[0],
-      ticketId: 'GUJ27-' + (sanitizedRole.toUpperCase().slice(0, 3) || 'DEL') + '-' + Math.floor(100000 + Math.random() * 900000),
+      ticketId: userData.ticketId || 'GUJ27-' + (sanitizedRole.toUpperCase().slice(0, 3) || 'DEL') + '-' + Math.floor(100000 + Math.random() * 900000),
       passTier: userData.passTier || 'Registered Account'
     };
+
+    // Persist in server DB & establish HTTP-only session cookie when password is provided
+    if (userData.password && userData.password.length >= 4) {
+      try {
+        const regRes = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email: newUser.email,
+            password: userData.password,
+            fullName: newUser.fullName,
+            role: newUser.role
+          }),
+          credentials: 'include'
+        });
+        const regJson = await regRes.json().catch(() => ({}));
+        if (regRes.status === 409) {
+          setIsLoading(false);
+          return { success: false, message: regJson.message || 'An account with this email already exists. Please sign in.' };
+        }
+        if (regRes.ok && regJson.user) {
+          newUser.id = regJson.user.id;
+          newUser.fullName = cleanFullName(regJson.user.fullName);
+          newUser.role = regJson.user.role;
+        }
+      } catch {
+        // Fallback cleanly if offline
+      }
+    }
 
     if (typeof window !== 'undefined') {
       try {

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionFromRequest, hasCapability } from '@/lib/server/auth';
-import { dbGetRegistrations, dbUpdateRegistrationStatus, dbDeleteRegistration, dbAppendAuditLog } from '@/lib/server/db';
+import { dbGetRegistrations, dbGetPayments, dbVerifyPaymentDecision, dbUpdateRegistrationStatus, dbDeleteRegistration, dbAppendAuditLog } from '@/lib/server/db';
 import { forwardToWordPress } from '@/lib/server/store';
 
 export const dynamic = 'force-dynamic';
@@ -64,6 +64,30 @@ export async function POST(request: NextRequest) {
     }
 
     await dbUpdateRegistrationStatus(ticketId, status);
+
+    // Sync any linked payment record status if present
+    try {
+      const payments = await dbGetPayments();
+      const linkedPayment = payments.find((p: any) => p.ticketId === ticketId);
+      if (linkedPayment) {
+        const lower = status.toLowerCase();
+        const mappedPaymentStatus =
+          lower.includes('confirmed') || lower.includes('paid') && !lower.includes('unpaid') && !lower.includes('not paid')
+            ? 'Approved'
+            : lower.includes('reject')
+            ? 'Rejected'
+            : lower.includes('pending verification')
+            ? 'Pending Verification'
+            : 'Not Paid';
+        await dbVerifyPaymentDecision({
+          paymentId: linkedPayment.id,
+          paymentStatus: mappedPaymentStatus,
+          verifiedBy: session.email
+        });
+      }
+    } catch (syncErr) {
+      console.warn('[API/ADMIN/REGISTRATIONS] Payment sync notice:', syncErr);
+    }
 
     // Forward update to WordPress REST API if connected
     forwardToWordPress('/registrations/status', 'POST', { ticketId, status });

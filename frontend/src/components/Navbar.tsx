@@ -26,7 +26,8 @@ import {
   LogOut,
   User,
   Clock,
-  Camera
+  Camera,
+  CreditCard
 } from 'lucide-react';
 import { useAuth, cleanFullName } from '@/context/AuthContext';
 import BrochureModal from './BrochureModal';
@@ -243,6 +244,14 @@ export default function Navbar() {
                         className="flex items-center gap-2 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 hover:text-red-600 rounded-xl"
                       >
                         <QrCode className="w-3.5 h-3.5 text-slate-400" /> Master Home Dashboard
+                      </Link>
+
+                      <Link
+                        href="/payment"
+                        onClick={() => setUserDropdownOpen(false)}
+                        className="flex items-center gap-2 px-3 py-2 text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-xl"
+                      >
+                        <CreditCard className="w-3.5 h-3.5 text-emerald-600" /> Payment Portal
                       </Link>
 
                       {(user.role === 'Admin' || user.role === 'Reviewer') && (

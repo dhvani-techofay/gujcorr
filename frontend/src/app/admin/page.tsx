@@ -43,22 +43,27 @@ import {
   MessageSquare, 
   Trash2, 
   Presentation,
-  BookOpen
+  BookOpen,
+  ExternalLink,
+  XCircle
 } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import AnnouncementBar from '@/components/AnnouncementBar';
 import Footer from '@/components/Footer';
 import PageHeader from '@/components/PageHeader';
 import { api } from '@/lib/api';
-import { DelegateRegistration, PaperSubmission } from '@/types';
+import { DelegateRegistration, PaperSubmission, PaymentRecord } from '@/types';
 import { useAuth, UserRole } from '@/context/AuthContext';
+
+const ADMIN_GOOGLE_SHEET_URL =
+  'https://docs.google.com/spreadsheets/d/1VWO_1r-caku6q1r4Z8AjZzrTQsY9keNDXCh1YFL4OLU/edit?resourcekey=&gid=340001533#gid=340001533';
 
 export default function AdminPage() {
   const { user, login, logout, checkSession } = useAuth();
   
   // Active Tab state (Supporting separate dedicated tabs for Abstract & Full Paper Approvals)
   const [activeTab, setActiveTab] = useState<
-    'overview' | 'delegates' | 'abstracts' | 'fullpapers' | 'papers' | 'booths' | 'sponsorship' | 'finance' | 'inquiries' | 'cms' | 'staff' | 'audit'
+    'overview' | 'delegates' | 'payments' | 'abstracts' | 'fullpapers' | 'papers' | 'booths' | 'sponsorship' | 'finance' | 'inquiries' | 'cms' | 'staff' | 'audit'
   >('overview');
 
   // Login gate state
@@ -70,6 +75,11 @@ export default function AdminPage() {
   // Data states
   const [overviewData, setOverviewData] = useState<any>(null);
   const [registrations, setRegistrations] = useState<DelegateRegistration[]>([]);
+  const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [selectedPayment, setSelectedPayment] = useState<PaymentRecord | null>(null);
+  const [paymentDecisionInput, setPaymentDecisionInput] = useState<'Approved' | 'Rejected' | 'Pending Verification' | 'Not Paid'>('Approved');
+  const [paymentRemarksInput, setPaymentRemarksInput] = useState('');
+  const [screenshotModalPayment, setScreenshotModalPayment] = useState<PaymentRecord | null>(null);
   const [papers, setPapers] = useState<PaperSubmission[]>([]);
   const [booths, setBooths] = useState<any[]>([]);
   const [inquiries, setInquiries] = useState<any[]>([]);
@@ -170,9 +180,10 @@ export default function AdminPage() {
     setIsLoadingData(true);
     try {
       const ts = Date.now();
-      const [overRes, regRes, papRes, boothRes, inqRes, cmsRes, userRes, audRes] = await Promise.allSettled([
+      const [overRes, regRes, payRes, papRes, boothRes, inqRes, cmsRes, userRes, audRes] = await Promise.allSettled([
         api.getAdminOverview(),
         fetch(`/api/admin/registrations?_t=${ts}`, { credentials: 'include', cache: 'no-store' }).then(r => r.json()),
+        api.getAdminPayments(),
         fetch(`/api/admin/papers?_t=${ts}`, { credentials: 'include', cache: 'no-store' }).then(r => r.json()),
         fetch(`/api/admin/booths?_t=${ts}`, { credentials: 'include', cache: 'no-store' }).then(r => r.json()),
         fetch(`/api/admin/inquiries?_t=${ts}`, { credentials: 'include', cache: 'no-store' }).then(r => r.json()),
@@ -186,6 +197,9 @@ export default function AdminPage() {
       }
       if (regRes.status === 'fulfilled' && regRes.value.data) {
         setRegistrations(regRes.value.data);
+      }
+      if (payRes.status === 'fulfilled' && payRes.value.data) {
+        setPayments(payRes.value.data);
       }
       if (papRes.status === 'fulfilled' && papRes.value.data) {
         setPapers(papRes.value.data);
@@ -262,6 +276,158 @@ export default function AdminPage() {
     } catch (err) {
       alert('Error updating delegate status.');
     }
+  };
+
+  // Payment verification actions
+  const handleQuickPaymentDecision = async (
+    payment: PaymentRecord,
+    decision: 'Approved' | 'Rejected' | 'Pending Verification' | 'Not Paid',
+    remarks?: string
+  ) => {
+    const label =
+      decision === 'Approved'
+        ? `APPROVE payment (UTR: ${payment.transactionId}) and mark registration CONFIRMED`
+        : decision === 'Rejected'
+        ? `REJECT payment (UTR: ${payment.transactionId})`
+        : `UPDATE payment status to "${decision}"`;
+
+    if (!window.confirm(`Are you sure you want to ${label} for ${payment.fullName} (${payment.email})?`)) {
+      return;
+    }
+
+    try {
+      const res = await api.verifyAdminPayment(payment.id, decision, remarks);
+      if (res.success) {
+        showToast(res.message || `Payment #${payment.id} marked as ${decision}.`);
+        setSelectedPayment(null);
+        loadAllAdminData();
+      } else {
+        alert(res.message || 'Failed updating payment verification.');
+      }
+    } catch {
+      alert('Error updating payment verification status.');
+    }
+  };
+
+  const handleSavePaymentModal = async () => {
+    if (!selectedPayment) return;
+    try {
+      const res = await api.verifyAdminPayment(
+        selectedPayment.id,
+        paymentDecisionInput,
+        paymentRemarksInput
+      );
+      if (res.success) {
+        showToast(res.message || `Payment #${selectedPayment.id} updated.`);
+        setSelectedPayment(null);
+        loadAllAdminData();
+      } else {
+        alert(res.message || 'Failed saving payment decision.');
+      }
+    } catch {
+      alert('Error updating payment status.');
+    }
+  };
+
+  const handleImportGoogleSheetCsv = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+    if (lines.length < 2) {
+      alert('CSV file appears empty or missing header row.');
+      return;
+    }
+
+    const parseCsvLine = (line: string): string[] => {
+      const result: string[] = [];
+      let current = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if (ch === ',' && !inQuotes) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    };
+
+    const headers = parseCsvLine(lines[0]).map(h => h.toLowerCase());
+    const findCol = (keywords: string[]) =>
+      headers.findIndex(h => keywords.some(k => h.includes(k)));
+
+    const idxName = findCol(['full name', 'name']);
+    const idxEmail = findCol(['email']);
+    const idxMobile = findCol(['mobile', 'phone']);
+    const idxOrg = findCol(['organization', 'company', 'institution']);
+    const idxCat = findCol(['category', 'tier']);
+    const idxMethod = findCol(['payment method', 'method', 'mode']);
+    const idxTxn = findCol(['transaction', 'utr', 'reference']);
+    const idxDate = findCol(['payment date', 'date']);
+    const idxShot = findCol(['screenshot', 'proof', 'upload']);
+
+    const rows = lines.slice(1).map(line => {
+      const cols = parseCsvLine(line);
+      return {
+        fullName: idxName >= 0 ? cols[idxName] : '',
+        email: idxEmail >= 0 ? cols[idxEmail] : '',
+        mobileNumber: idxMobile >= 0 ? cols[idxMobile] : '',
+        organization: idxOrg >= 0 ? cols[idxOrg] : '',
+        category: idxCat >= 0 ? cols[idxCat] : '',
+        paymentMethod: idxMethod >= 0 ? cols[idxMethod] : '',
+        transactionId: idxTxn >= 0 ? cols[idxTxn] : '',
+        paymentDate: idxDate >= 0 ? cols[idxDate] : '',
+        screenshotUrl: idxShot >= 0 ? cols[idxShot] : ''
+      };
+    });
+
+    const res = await api.importGoogleSheetCsvPayments(rows);
+    if (res.success) {
+      showToast(res.message || 'Google Sheet CSV imported successfully.');
+      loadAllAdminData();
+    } else {
+      alert(res.message || 'Failed importing CSV rows.');
+    }
+    e.target.value = '';
+  };
+
+  const exportPaymentsCsv = () => {
+    const headers = ['Payment ID', 'Ticket ID', 'Full Name', 'Email', 'Mobile', 'Organization', 'Category', 'Amount', 'Method', 'Transaction ID / UTR', 'Payment Date', 'Payment Status', 'Registration Status', 'Verified By'];
+    const rows = payments.map(p => [
+      p.id,
+      p.ticketId || '',
+      `"${p.fullName}"`,
+      p.email,
+      p.mobileNumber,
+      `"${p.organization}"`,
+      `"${p.categoryName}"`,
+      p.amountPaid,
+      `"${p.paymentMethod}"`,
+      p.transactionId,
+      p.paymentDate,
+      p.paymentStatus,
+      p.registrationStatus,
+      p.verifiedBy || ''
+    ]);
+    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `GUJCORR_2027_Payments_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
   };
 
   // Paper review save (abstract or full paper)
@@ -694,6 +860,21 @@ export default function AdminPage() {
   const totalBoothsBooked = overviewData?.exhibition?.booked ?? booths.filter(b => b.status === 'Confirmed' || b.status === 'Reserved').length;
   const unreadInquiries = overviewData?.inquiries?.unread ?? inquiries.filter(i => (i.status || '').toLowerCase() === 'unread').length;
 
+  const filteredPayments = payments.filter(p => {
+    const q = searchTerm.toLowerCase();
+    const matchQuery =
+      (p.fullName || '').toLowerCase().includes(q) ||
+      (p.email || '').toLowerCase().includes(q) ||
+      (p.transactionId || '').toLowerCase().includes(q) ||
+      (p.organization || '').toLowerCase().includes(q) ||
+      (p.ticketId || '').toLowerCase().includes(q) ||
+      (p.id || '').toLowerCase().includes(q);
+    if (statusFilter !== 'all' && (p.paymentStatus || '').toLowerCase() !== statusFilter.toLowerCase()) return false;
+    return matchQuery;
+  });
+
+  const pendingPaymentsCount = payments.filter(p => p.paymentStatus === 'Pending Verification').length;
+
   // Filtered Delegate records
   const filteredDelegates = registrations.filter(r => {
     const q = searchTerm.toLowerCase();
@@ -897,6 +1078,7 @@ export default function AdminPage() {
             <div className="flex overflow-x-auto gap-1 p-1.5 bg-slate-200/70 rounded-2xl mb-8 scrollbar-none text-xs font-bold">
               {[
                 { id: 'overview', label: 'Overview', icon: TrendingUp },
+                { id: 'payments', label: `Payments (${pendingPaymentsCount} Pending)`, icon: CreditCard },
                 { id: 'delegates', label: `Delegates (${registrations.length})`, icon: Users },
                 { id: 'abstracts', label: `Abstracts (${papers.length})`, icon: FileText },
                 { id: 'fullpapers', label: `Full Papers (${papersWithFullPaper.length})`, icon: FileCheck },
@@ -1383,7 +1565,7 @@ export default function AdminPage() {
                         {registrations.map((reg, idx) => {
                           const isPaid = (() => {
                             const s = (reg.status || '').toLowerCase();
-                            if (s.includes('unpaid') || s.includes('provisional') || s.includes('pending') || s.includes('hold')) return false;
+                            if (s.includes('unpaid') || s.includes('not paid') || s.includes('provisional') || s.includes('pending') || s.includes('hold') || s.includes('reject')) return false;
                             return s.includes('confirmed') || s.includes('paid');
                           })();
                           return (
@@ -1413,14 +1595,14 @@ export default function AdminPage() {
                                 <div className="flex items-center justify-end gap-1.5 flex-wrap">
                                   {!isPaid ? (
                                     <button
-                                      onClick={() => handleUpdateDelegateStatus(reg.ticketId || reg.id, 'Confirmed & Paid')}
+                                      onClick={() => handleUpdateDelegateStatus(reg.ticketId || reg.id, 'Confirmed')}
                                       className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold cursor-pointer shadow-2xs"
                                     >
                                       Confirm Pass
                                     </button>
                                   ) : (
                                     <button
-                                      onClick={() => handleUpdateDelegateStatus(reg.ticketId || reg.id, 'Provisional / Unpaid (Pay Later)')}
+                                      onClick={() => handleUpdateDelegateStatus(reg.ticketId || reg.id, 'Not Paid')}
                                       className="px-2.5 py-1 bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 rounded-lg text-[10px] font-bold cursor-pointer"
                                     >
                                       Hold Pass
@@ -1493,6 +1675,364 @@ export default function AdminPage() {
             )}
 
             {/* ============================================================== */}
+            {/* MODULE 2B: MANUAL UPI PAYMENT & GOOGLE FORM VERIFICATION */}
+            {/* ============================================================== */}
+            {activeTab === 'payments' && (
+              <div className="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden space-y-6 p-6 animate-in fade-in">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
+                  <div>
+                    <h3 className="font-extrabold text-slate-900 text-base flex items-center gap-2">
+                      <CreditCard className="w-5 h-5 text-red-600" />
+                      <span>Payment Verification &amp; UTR Reconciliation Desk</span>
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Verify Transaction IDs / UTRs and screenshots against the official Google Form Spreadsheet before confirming registrations.
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <a
+                      href={ADMIN_GOOGLE_SHEET_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-xs"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                      <span>Open Google Form Spreadsheet</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+
+                    <label className="px-3.5 py-2 bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>Import Google Sheet CSV</span>
+                      <input
+                        type="file"
+                        accept=".csv"
+                        className="hidden"
+                        onChange={handleImportGoogleSheetCsv}
+                      />
+                    </label>
+
+                    <button
+                      onClick={exportPaymentsCsv}
+                      className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Export CSV</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* 4 Summary Cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="bg-slate-50 border border-slate-200 p-4 rounded-2xl">
+                    <div className="text-[10px] font-extrabold uppercase text-slate-500">Total Submissions</div>
+                    <div className="text-2xl font-black text-slate-900 mt-1">{payments.length}</div>
+                  </div>
+                  <div className="bg-amber-50 border border-amber-200 p-4 rounded-2xl">
+                    <div className="text-[10px] font-extrabold uppercase text-amber-800">Pending Verification</div>
+                    <div className="text-2xl font-black text-amber-900 mt-1">
+                      {payments.filter(p => p.paymentStatus === 'Pending Verification').length}
+                    </div>
+                  </div>
+                  <div className="bg-emerald-50 border border-emerald-200 p-4 rounded-2xl">
+                    <div className="text-[10px] font-extrabold uppercase text-emerald-800">Approved (Confirmed)</div>
+                    <div className="text-2xl font-black text-emerald-900 mt-1">
+                      {payments.filter(p => p.paymentStatus === 'Approved').length}
+                    </div>
+                  </div>
+                  <div className="bg-rose-50 border border-rose-200 p-4 rounded-2xl">
+                    <div className="text-[10px] font-extrabold uppercase text-rose-800">Rejected</div>
+                    <div className="text-2xl font-black text-rose-900 mt-1">
+                      {payments.filter(p => p.paymentStatus === 'Rejected').length}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Search & Status Filter */}
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <div className="relative flex-1 w-full sm:w-80">
+                    <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                    <input
+                      type="text"
+                      placeholder="Search payer name, email, UTR / transaction ID, org..."
+                      value={searchTerm}
+                      onChange={e => setSearchTerm(e.target.value)}
+                      className="w-full text-xs pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <select
+                    value={statusFilter}
+                    onChange={e => setStatusFilter(e.target.value)}
+                    className="text-xs py-2.5 px-3 bg-slate-50 border border-slate-200 rounded-xl font-bold w-full sm:w-auto"
+                  >
+                    <option value="all">All Payment Statuses</option>
+                    <option value="pending verification">Pending Verification</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                    <option value="not paid">Not Paid</option>
+                  </select>
+                </div>
+
+                {/* Payments Table */}
+                <div className="overflow-x-auto border border-slate-100 rounded-2xl">
+                  <table className="w-full text-left text-xs text-slate-700">
+                    <thead className="bg-slate-50 text-slate-900 font-extrabold uppercase text-[10px] tracking-wider border-b border-slate-200">
+                      <tr>
+                        <th className="py-3 px-4">Ref / Pass ID</th>
+                        <th className="py-3 px-4">Delegate &amp; Org</th>
+                        <th className="py-3 px-4">Category &amp; Fee</th>
+                        <th className="py-3 px-4">UTR / Method / Date</th>
+                        <th className="py-3 px-4">Screenshot</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4 text-right">Admin Verification</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredPayments.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} className="py-10 text-center text-slate-400 text-xs">
+                            No payment verification submissions found matching your filter.
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredPayments.map((pay) => {
+                          const isApproved = pay.paymentStatus === 'Approved';
+                          const isRejected = pay.paymentStatus === 'Rejected';
+                          const isPending = pay.paymentStatus === 'Pending Verification';
+                          return (
+                            <tr key={pay.id} className="hover:bg-slate-50/70 transition-colors">
+                              <td className="py-3 px-4 font-mono text-[11px]">
+                                <div className="font-bold text-slate-900">{pay.id}</div>
+                                {pay.ticketId && (
+                                  <div className="text-[10px] text-slate-500">{pay.ticketId}</div>
+                                )}
+                              </td>
+                              <td className="py-3 px-4">
+                                <div className="font-bold text-slate-900">{pay.fullName}</div>
+                                <div className="text-[11px] text-slate-500">{pay.email}</div>
+                                <div className="text-[10px] text-slate-400">{pay.mobileNumber} &bull; {pay.organization}</div>
+                              </td>
+                              <td className="py-3 px-4">
+                                <div className="font-semibold text-slate-800">{pay.categoryName}</div>
+                                <div className="font-black text-slate-900 font-mono">₹{Number(pay.amountPaid || 0).toLocaleString('en-IN')}</div>
+                              </td>
+                              <td className="py-3 px-4">
+                                <div className="font-mono font-bold text-slate-900">{pay.transactionId}</div>
+                                <div className="text-[10px] text-slate-500">{pay.paymentMethod}</div>
+                                <div className="text-[10px] text-slate-400">Date: {pay.paymentDate}</div>
+                              </td>
+                              <td className="py-3 px-4">
+                                {pay.screenshotData ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setScreenshotModalPayment(pay)}
+                                    className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <Eye className="w-3 h-3" />
+                                    <span>View Proof</span>
+                                  </button>
+                                ) : (
+                                  <span className="text-[10px] text-slate-400 italic">
+                                    {pay.screenshotName || 'In Google Sheet'}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-3 px-4">
+                                <span
+                                  className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold inline-block ${
+                                    isApproved
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                      : isRejected
+                                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                      : isPending
+                                      ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                                      : 'bg-slate-100 text-slate-700 border border-slate-200'
+                                  }`}
+                                >
+                                  {pay.paymentStatus}
+                                </span>
+                                <div className="text-[10px] text-slate-500 mt-1">
+                                  Reg: <strong>{pay.registrationStatus}</strong>
+                                </div>
+                              </td>
+                              <td className="py-3 px-4 text-right">
+                                <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                                  {!isApproved && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleQuickPaymentDecision(pay, 'Approved')}
+                                      className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold cursor-pointer flex items-center gap-1"
+                                    >
+                                      <Check className="w-3 h-3" />
+                                      <span>Approve</span>
+                                    </button>
+                                  )}
+                                  {!isRejected && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedPayment(pay);
+                                        setPaymentDecisionInput('Rejected');
+                                        setPaymentRemarksInput(pay.adminRemarks || '');
+                                      }}
+                                      className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[10px] font-bold cursor-pointer flex items-center gap-1"
+                                    >
+                                      <XCircle className="w-3 h-3" />
+                                      <span>Reject</span>
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedPayment(pay);
+                                      setPaymentDecisionInput(pay.paymentStatus || 'Pending Verification');
+                                      setPaymentRemarksInput(pay.adminRemarks || '');
+                                    }}
+                                    className="px-2.5 py-1 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                                  >
+                                    Inspect / Update
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Screenshot Viewer Modal */}
+                {screenshotModalPayment && (
+                  <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                      <div className="flex items-center justify-between border-b pb-3">
+                        <div>
+                          <h4 className="font-extrabold text-slate-900 text-sm">
+                            Payment Screenshot — {screenshotModalPayment.fullName}
+                          </h4>
+                          <p className="text-[11px] text-slate-500 font-mono">
+                            UTR: {screenshotModalPayment.transactionId} &bull; Amount: ₹{Number(screenshotModalPayment.amountPaid || 0).toLocaleString('en-IN')}
+                          </p>
+                        </div>
+                        <button onClick={() => setScreenshotModalPayment(null)} className="p-1.5 rounded-full hover:bg-slate-100 cursor-pointer">
+                          <X className="w-5 h-5 text-slate-500" />
+                        </button>
+                      </div>
+
+                      <div className="bg-slate-100 rounded-2xl p-4 text-center">
+                        {screenshotModalPayment.screenshotData?.startsWith('data:application/pdf') ? (
+                          <iframe
+                            src={screenshotModalPayment.screenshotData}
+                            className="w-full h-96 rounded-xl border"
+                            title="Payment Proof PDF"
+                          />
+                        ) : (
+                          <img
+                            src={screenshotModalPayment.screenshotData}
+                            alt="Payment Screenshot"
+                            className="max-h-[60vh] mx-auto rounded-xl object-contain"
+                          />
+                        )}
+                      </div>
+
+                      <div className="flex justify-end gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const target = screenshotModalPayment;
+                            setScreenshotModalPayment(null);
+                            handleQuickPaymentDecision(target, 'Approved');
+                          }}
+                          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+                        >
+                          Approve &amp; Confirm Registration
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setScreenshotModalPayment(null)}
+                          className="px-4 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
+                        >
+                          Close
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Payment Verification Update Modal */}
+                {selectedPayment && (
+                  <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+                      <div className="flex items-center justify-between border-b pb-3">
+                        <h4 className="font-extrabold text-slate-900 text-sm">
+                          Verify Payment #{selectedPayment.id}
+                        </h4>
+                        <button onClick={() => setSelectedPayment(null)} className="cursor-pointer">
+                          <X className="w-5 h-5 text-slate-400" />
+                        </button>
+                      </div>
+
+                      <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 text-xs space-y-1">
+                        <div><strong>Name:</strong> {selectedPayment.fullName} ({selectedPayment.email})</div>
+                        <div><strong>Organization:</strong> {selectedPayment.organization} &bull; <strong>Mobile:</strong> {selectedPayment.mobileNumber}</div>
+                        <div><strong>Category:</strong> {selectedPayment.categoryName} &bull; <strong>Amount:</strong> ₹{Number(selectedPayment.amountPaid || 0).toLocaleString('en-IN')}</div>
+                        <div><strong>UTR / Txn ID:</strong> <span className="font-mono font-bold">{selectedPayment.transactionId}</span> &bull; <strong>Date:</strong> {selectedPayment.paymentDate}</div>
+                        <div><strong>Google Form Confirmed:</strong> {selectedPayment.googleFormSubmitted ? 'Yes' : 'No'}</div>
+                      </div>
+
+                      <div className="space-y-3">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">Payment Verification Status</label>
+                          <select
+                            value={paymentDecisionInput}
+                            onChange={e => setPaymentDecisionInput(e.target.value as any)}
+                            className="w-full text-xs p-2.5 bg-slate-50 border rounded-xl font-bold"
+                          >
+                            <option value="Approved">Approved (Confirms Registration)</option>
+                            <option value="Pending Verification">Pending Verification</option>
+                            <option value="Rejected">Rejected</option>
+                            <option value="Not Paid">Not Paid</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 mb-1">Admin Verification Remarks (Optional / Rejection Reason)</label>
+                          <textarea
+                            rows={3}
+                            value={paymentRemarksInput}
+                            onChange={e => setPaymentRemarksInput(e.target.value)}
+                            placeholder="e.g. Verified in Union Bank statement / UTR not found..."
+                            className="w-full text-xs p-2.5 bg-slate-50 border rounded-xl"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex justify-end gap-2 pt-3 border-t">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPayment(null)}
+                          className="px-4 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSavePaymentModal}
+                          className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl cursor-pointer"
+                        >
+                          Save Verification Status
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ============================================================== */}
             {/* MODULE 2: DELEGATES & REGISTRATIONS (3.3) */}
             {/* ============================================================== */}
             {activeTab === 'delegates' && (
@@ -1549,7 +2089,7 @@ export default function AdminPage() {
                       {filteredDelegates.map((reg, idx) => {
                         const isPaid = (() => {
                           const s = (reg.status || '').toLowerCase();
-                          if (s.includes('unpaid') || s.includes('provisional') || s.includes('pending') || s.includes('hold')) return false;
+                          if (s.includes('unpaid') || s.includes('not paid') || s.includes('provisional') || s.includes('pending') || s.includes('hold') || s.includes('reject')) return false;
                           return s.includes('confirmed') || s.includes('paid');
                         })();
                         return (
@@ -1573,14 +2113,14 @@ export default function AdminPage() {
                               <div className="flex items-center justify-end gap-1.5 flex-wrap">
                                 {!isPaid ? (
                                   <button
-                                    onClick={() => handleUpdateDelegateStatus(reg.ticketId || reg.id, 'Confirmed & Paid')}
+                                    onClick={() => handleUpdateDelegateStatus(reg.ticketId || reg.id, 'Confirmed')}
                                     className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold cursor-pointer shadow-2xs"
                                   >
                                     Confirm Pass
                                   </button>
                                 ) : (
                                   <button
-                                    onClick={() => handleUpdateDelegateStatus(reg.ticketId || reg.id, 'Provisional / Unpaid (Pay Later)')}
+                                    onClick={() => handleUpdateDelegateStatus(reg.ticketId || reg.id, 'Not Paid')}
                                     className="px-2.5 py-1 bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 rounded-lg text-[10px] font-bold cursor-pointer"
                                   >
                                     Hold Pass
@@ -2865,10 +3405,19 @@ export default function AdminPage() {
                 <div className="p-4 bg-slate-50 rounded-2xl text-xs space-y-2 border">
                   <div className="font-bold text-slate-900">Official Conference Bank Account:</div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-600">
-                    <div>Bank: <strong>Union Bank of India</strong> (Dandia Bazar Branch, Vadodara)</div>
-                    <div>Account Name: <strong>The Indian Institute of Metals Baroda Chapter</strong></div>
+                    <div>Bank: <strong>Union Bank of India</strong> (Dandia Bazar, Vadodara – 390001)</div>
+                    <div>Account Name: <strong>Indian Institute of Metals</strong></div>
                     <div>Account Number: <strong>520101234030441</strong></div>
-                    <div>IFSC Code: <strong>UBIN0901555</strong></div>
+                    <div>IFSC / MICR Code: <strong>UBIN0901555</strong> / <strong>390026037</strong></div>
+                  </div>
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('payments')}
+                      className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold cursor-pointer"
+                    >
+                      Open Payment Verification Desk &rarr;
+                    </button>
                   </div>
                 </div>
               </div>

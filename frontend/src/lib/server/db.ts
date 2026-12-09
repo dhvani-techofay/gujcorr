@@ -595,10 +595,17 @@ export async function dbUpdatePaperDecision(
 export function isRegistrationPaid(status?: string | null): boolean {
   if (!status) return false;
   const s = status.toLowerCase();
-  if (s.includes('unpaid') || s.includes('provisional') || s.includes('pending') || s.includes('hold')) {
+  if (
+    s.includes('unpaid') ||
+    s.includes('not paid') ||
+    s.includes('provisional') ||
+    s.includes('pending') ||
+    s.includes('hold') ||
+    s.includes('reject')
+  ) {
     return false;
   }
-  return s.includes('confirmed') || s.includes('paid');
+  return s.includes('confirmed') || s.includes('paid') || s.includes('approved');
 }
 
 export async function dbGetRegistrations(filters?: { status?: string | null; search?: string | null }): Promise<any[]> {
@@ -1284,5 +1291,337 @@ export async function dbUpdateInquiry(id: string, data: { status?: string; inter
     saveStore(store);
   }
   return true;
+}
+
+// 9. Payments & Manual UPI / Google Form Verification
+let paymentsSchemaReady = false;
+
+async function ensurePaymentsSchema(sql: any): Promise<void> {
+  if (!sql || paymentsSchemaReady) return;
+  try {
+    await sql`
+      CREATE TABLE IF NOT EXISTS payments (
+        id TEXT PRIMARY KEY,
+        user_id TEXT,
+        ticket_id TEXT,
+        full_name TEXT NOT NULL,
+        email TEXT NOT NULL,
+        mobile_number TEXT,
+        organization TEXT,
+        category_id TEXT NOT NULL,
+        category_name TEXT NOT NULL,
+        base_amount NUMERIC NOT NULL DEFAULT 0,
+        gst_amount NUMERIC NOT NULL DEFAULT 0,
+        amount_paid NUMERIC NOT NULL DEFAULT 0,
+        payment_method TEXT NOT NULL,
+        transaction_id TEXT NOT NULL,
+        payment_date TEXT NOT NULL,
+        screenshot_data TEXT,
+        screenshot_name TEXT,
+        google_form_submitted BOOLEAN NOT NULL DEFAULT TRUE,
+        payment_status TEXT NOT NULL DEFAULT 'Pending Verification',
+        registration_status TEXT NOT NULL DEFAULT 'Pending Verification',
+        admin_remarks TEXT,
+        verified_by TEXT,
+        verified_at TEXT,
+        submitted_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+    `;
+    paymentsSchemaReady = true;
+  } catch (err) {
+    console.warn('[DB] Error ensuring payments schema:', err);
+  }
+}
+
+export async function dbGetPayments(filters?: { email?: string | null; status?: string | null; search?: string | null }): Promise<any[]> {
+  const sql = getDb();
+  if (sql) {
+    try {
+      await ensurePaymentsSchema(sql);
+      const rows = await sql`
+        SELECT
+          id,
+          user_id as "userId",
+          ticket_id as "ticketId",
+          full_name as "fullName",
+          email,
+          mobile_number as "mobileNumber",
+          organization,
+          category_id as "categoryId",
+          category_name as "categoryName",
+          CAST(base_amount AS DOUBLE PRECISION) as "baseAmount",
+          CAST(gst_amount AS DOUBLE PRECISION) as "gstAmount",
+          CAST(amount_paid AS DOUBLE PRECISION) as "amountPaid",
+          payment_method as "paymentMethod",
+          transaction_id as "transactionId",
+          payment_date as "paymentDate",
+          screenshot_data as "screenshotData",
+          screenshot_name as "screenshotName",
+          google_form_submitted as "googleFormSubmitted",
+          payment_status as "paymentStatus",
+          registration_status as "registrationStatus",
+          admin_remarks as "adminRemarks",
+          verified_by as "verifiedBy",
+          verified_at as "verifiedAt",
+          submitted_at as "submittedAt",
+          updated_at as "updatedAt"
+        FROM payments
+        ORDER BY updated_at DESC;
+      `;
+      let list = rows || [];
+      if (filters?.email) {
+        const cleanEmail = filters.email.trim().toLowerCase();
+        list = list.filter((p: any) => (p.email || '').trim().toLowerCase() === cleanEmail);
+      }
+      if (filters?.status && filters.status !== 'all') {
+        const st = filters.status.toLowerCase();
+        list = list.filter((p: any) => (p.paymentStatus || '').toLowerCase() === st);
+      }
+      if (filters?.search) {
+        const q = filters.search.toLowerCase();
+        list = list.filter((p: any) =>
+          (p.fullName || '').toLowerCase().includes(q) ||
+          (p.email || '').toLowerCase().includes(q) ||
+          (p.transactionId || '').toLowerCase().includes(q) ||
+          (p.organization || '').toLowerCase().includes(q) ||
+          (p.ticketId || '').toLowerCase().includes(q) ||
+          (p.id || '').toLowerCase().includes(q)
+        );
+      }
+      return list;
+    } catch (err) {
+      console.warn('[DB] Error fetching payments from DB, falling back to local store:', err);
+    }
+  }
+
+  const store = getStore();
+  let list = [...(store.payments || [])];
+  if (filters?.email) {
+    const cleanEmail = filters.email.trim().toLowerCase();
+    list = list.filter((p: any) => (p.email || '').trim().toLowerCase() === cleanEmail);
+  }
+  if (filters?.status && filters.status !== 'all') {
+    const st = filters.status.toLowerCase();
+    list = list.filter((p: any) => (p.paymentStatus || '').toLowerCase() === st);
+  }
+  if (filters?.search) {
+    const q = filters.search.toLowerCase();
+    list = list.filter((p: any) =>
+      (p.fullName || '').toLowerCase().includes(q) ||
+      (p.email || '').toLowerCase().includes(q) ||
+      (p.transactionId || '').toLowerCase().includes(q) ||
+      (p.organization || '').toLowerCase().includes(q) ||
+      (p.ticketId || '').toLowerCase().includes(q) ||
+      (p.id || '').toLowerCase().includes(q)
+    );
+  }
+  return list.sort((a, b) => new Date(b.updatedAt || b.submittedAt || 0).getTime() - new Date(a.updatedAt || a.submittedAt || 0).getTime());
+}
+
+export async function dbGetPaymentById(paymentId: string): Promise<any | null> {
+  const all = await dbGetPayments();
+  return all.find((p: any) => p.id === paymentId) || null;
+}
+
+export async function dbUpsertPaymentSubmission(input: any): Promise<any> {
+  const sql = getDb();
+  const now = new Date().toISOString();
+  const cleanEmail = (input.email || '').trim().toLowerCase();
+
+  // Ensure a linked registration exists or is updated cleanly to Pending Verification
+  let linkedTicketId = input.ticketId || '';
+  const existingRegs = await dbGetRegistrations();
+  const matchedReg = existingRegs.find((r: any) => (r.email || '').trim().toLowerCase() === cleanEmail);
+
+  if (matchedReg) {
+    linkedTicketId = matchedReg.ticketId || matchedReg.id;
+  }
+
+  // Upsert payment record (one active payment record per email unless new submission replaces rejected/not paid)
+  const existingPayments = await dbGetPayments({ email: cleanEmail });
+  const existingPayment = existingPayments[0] || null;
+  const paymentId = existingPayment?.id || ('PAY-' + Math.random().toString(36).substring(2, 8).toUpperCase());
+
+  // Never overwrite an already Approved payment
+  if (existingPayment && existingPayment.paymentStatus === 'Approved') {
+    return existingPayment;
+  }
+
+  // Update or create linked registration in registrations table as Pending Verification
+  const savedReg = await dbInsertRegistration({
+    ticketId: linkedTicketId || undefined,
+    fullName: input.fullName,
+    email: cleanEmail,
+    mobileNumber: input.mobileNumber,
+    organization: input.organization,
+    category: input.categoryName,
+    tierName: input.categoryName,
+    baseAmount: input.baseAmount,
+    gstAmount: input.gstAmount,
+    totalAmount: input.amountPaid,
+    paymentMethod: input.paymentMethod,
+    status: 'Pending Verification'
+  });
+  linkedTicketId = savedReg?.ticketId || savedReg?.id || linkedTicketId;
+
+  const record = {
+    id: paymentId,
+    userId: input.userId || null,
+    ticketId: linkedTicketId || null,
+    fullName: input.fullName,
+    email: cleanEmail,
+    mobileNumber: input.mobileNumber,
+    organization: input.organization,
+    categoryId: input.categoryId,
+    categoryName: input.categoryName,
+    baseAmount: Number(input.baseAmount),
+    gstAmount: Number(input.gstAmount),
+    amountPaid: Number(input.amountPaid),
+    paymentMethod: input.paymentMethod,
+    transactionId: input.transactionId,
+    paymentDate: input.paymentDate,
+    screenshotData: input.screenshotData || existingPayment?.screenshotData || null,
+    screenshotName: input.screenshotName || existingPayment?.screenshotName || null,
+    googleFormSubmitted: Boolean(input.googleFormSubmitted),
+    paymentStatus: 'Pending Verification',
+    registrationStatus: 'Pending Verification',
+    adminRemarks: null,
+    verifiedBy: null,
+    verifiedAt: null,
+    submittedAt: existingPayment?.submittedAt || now,
+    updatedAt: now
+  };
+
+  if (sql) {
+    try {
+      await ensurePaymentsSchema(sql);
+      await sql`
+        INSERT INTO payments (
+          id, user_id, ticket_id, full_name, email, mobile_number, organization,
+          category_id, category_name, base_amount, gst_amount, amount_paid,
+          payment_method, transaction_id, payment_date, screenshot_data, screenshot_name,
+          google_form_submitted, payment_status, registration_status,
+          admin_remarks, verified_by, verified_at, submitted_at, updated_at
+        ) VALUES (
+          ${record.id}, ${record.userId}, ${record.ticketId}, ${record.fullName}, ${record.email},
+          ${record.mobileNumber}, ${record.organization}, ${record.categoryId}, ${record.categoryName},
+          ${record.baseAmount}, ${record.gstAmount}, ${record.amountPaid}, ${record.paymentMethod},
+          ${record.transactionId}, ${record.paymentDate}, ${record.screenshotData}, ${record.screenshotName},
+          ${record.googleFormSubmitted}, ${record.paymentStatus}, ${record.registrationStatus},
+          ${record.adminRemarks}, ${record.verifiedBy}, ${record.verifiedAt}, ${record.submittedAt}, ${record.updatedAt}
+        )
+        ON CONFLICT (id) DO UPDATE SET
+          user_id = EXCLUDED.user_id,
+          ticket_id = EXCLUDED.ticket_id,
+          full_name = EXCLUDED.full_name,
+          mobile_number = EXCLUDED.mobile_number,
+          organization = EXCLUDED.organization,
+          category_id = EXCLUDED.category_id,
+          category_name = EXCLUDED.category_name,
+          base_amount = EXCLUDED.base_amount,
+          gst_amount = EXCLUDED.gst_amount,
+          amount_paid = EXCLUDED.amount_paid,
+          payment_method = EXCLUDED.payment_method,
+          transaction_id = EXCLUDED.transaction_id,
+          payment_date = EXCLUDED.payment_date,
+          screenshot_data = COALESCE(EXCLUDED.screenshot_data, payments.screenshot_data),
+          screenshot_name = COALESCE(EXCLUDED.screenshot_name, payments.screenshot_name),
+          google_form_submitted = EXCLUDED.google_form_submitted,
+          payment_status = 'Pending Verification',
+          registration_status = 'Pending Verification',
+          admin_remarks = NULL,
+          verified_by = NULL,
+          verified_at = NULL,
+          updated_at = EXCLUDED.updated_at;
+      `;
+    } catch (err) {
+      console.warn('[DB] Error saving payment to DB:', err);
+    }
+  }
+
+  try {
+    const store = getStore();
+    store.payments = (store.payments || []).filter((p: any) => p.id !== record.id && (p.email || '').trim().toLowerCase() !== cleanEmail);
+    store.payments.unshift(record);
+    saveStore(store);
+  } catch (storeErr) {
+    console.warn('[DB] Error updating local store payments:', storeErr);
+  }
+
+  return record;
+}
+
+export async function dbVerifyPaymentDecision(params: {
+  paymentId: string;
+  paymentStatus: 'Approved' | 'Rejected' | 'Pending Verification' | 'Not Paid';
+  adminRemarks?: string;
+  verifiedBy: string;
+}): Promise<{ payment: any | null; registrationStatus: string }> {
+  const sql = getDb();
+  const now = new Date().toISOString();
+  const registrationStatus =
+    params.paymentStatus === 'Approved'
+      ? 'Confirmed'
+      : params.paymentStatus === 'Rejected'
+      ? 'Rejected'
+      : params.paymentStatus === 'Pending Verification'
+      ? 'Pending Verification'
+      : 'Not Paid';
+
+  const existing = await dbGetPaymentById(params.paymentId);
+  if (!existing) {
+    return { payment: null, registrationStatus };
+  }
+
+  if (sql) {
+    try {
+      await ensurePaymentsSchema(sql);
+      await sql`
+        UPDATE payments
+        SET
+          payment_status = ${params.paymentStatus},
+          registration_status = ${registrationStatus},
+          admin_remarks = ${params.adminRemarks ?? null},
+          verified_by = ${params.verifiedBy},
+          verified_at = ${now},
+          updated_at = ${now}
+        WHERE id = ${params.paymentId};
+      `;
+    } catch (err) {
+      console.warn('[DB] Error updating payment decision in DB:', err);
+    }
+  }
+
+  // Update linked delegate registration status
+  if (existing.ticketId) {
+    await dbUpdateRegistrationStatus(existing.ticketId, registrationStatus);
+  } else if (existing.email) {
+    const regs = await dbGetRegistrations();
+    const matched = regs.find((r: any) => (r.email || '').trim().toLowerCase() === existing.email.trim().toLowerCase());
+    if (matched) {
+      await dbUpdateRegistrationStatus(matched.ticketId || matched.id, registrationStatus);
+    }
+  }
+
+  const updated = {
+    ...existing,
+    paymentStatus: params.paymentStatus,
+    registrationStatus,
+    adminRemarks: params.adminRemarks ?? existing.adminRemarks ?? null,
+    verifiedBy: params.verifiedBy,
+    verifiedAt: now,
+    updatedAt: now
+  };
+
+  try {
+    const store = getStore();
+    store.payments = (store.payments || []).map((p: any) => (p.id === params.paymentId ? updated : p));
+    saveStore(store);
+  } catch (storeErr) {
+    console.warn('[DB] Error updating payment decision in local store:', storeErr);
+  }
+
+  return { payment: updated, registrationStatus };
 }
 

@@ -11,7 +11,34 @@ export type StaffRole =
   | 'Content Editor'
   | 'Delegate'
   | 'Author'
+  | 'Speaker'
+  | 'Exhibitor'
+  | 'Sponsor'
   | 'Admin';
+
+export const STAFF_ROLES: StaffRole[] = [
+  'Super Administrator',
+  'Administrator',
+  'Secretariat Staff',
+  'Finance Staff',
+  'Paper Coordinator',
+  'Reviewer',
+  'Content Editor',
+  'Admin'
+];
+
+export const PUBLIC_ROLES: StaffRole[] = [
+  'Delegate',
+  'Author',
+  'Speaker',
+  'Exhibitor',
+  'Sponsor'
+];
+
+export function isStaffRole(role?: string | null): boolean {
+  if (!role) return false;
+  return STAFF_ROLES.includes(role as StaffRole);
+}
 
 export interface AuthSession {
   userId: string;

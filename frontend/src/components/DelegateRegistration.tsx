@@ -32,7 +32,6 @@ import { REGISTRATION_TIERS, CONFERENCE_INFO } from '../data/mockData';
 import { DelegateRegistration } from '../types';
 import { api } from '../lib/api';
 import { useAuth, UserRole } from '../context/AuthContext';
-import RazorpayModal, { RazorpayPaymentResult } from './RazorpayModal';
 
 interface DelegateRegistrationProps {
   onSuccess?: (reg: DelegateRegistration) => void;
@@ -47,16 +46,16 @@ export default function DelegateRegistrationSection({ onSuccess, defaultTierId }
   const { user, register: authRegister } = useAuth();
 
   const [role, setRole] = useState<UserRole>('Delegate');
+  const tierParam = searchParams.get('tier');
   const [selectedTierId, setSelectedTierId] = useState<string>(
-    fromSource === 'paper' || user?.membershipType?.includes('Member') ? 'tier-member' : defaultTierId || 'tier-non-member'
+    tierParam && REGISTRATION_TIERS.some(t => t.id === tierParam)
+      ? tierParam
+      : fromSource === 'paper' || user?.membershipType?.includes('Member')
+      ? 'tier-member'
+      : defaultTierId || 'tier-non-member'
   );
-  const [paymentOption, setPaymentOption] = useState<'pay_later' | 'pay_now'>('pay_later');
-  const [paymentMethod, setPaymentMethod] = useState<'Razorpay Online (UPI/Card/NetBanking)' | 'Bank Transfer / NEFT' | 'UPI / QR'>('Razorpay Online (UPI/Card/NetBanking)');
   const [isProcessing, setIsProcessing] = useState(false);
   const [confirmedReg, setConfirmedReg] = useState<DelegateRegistration | null>(null);
-
-  // Razorpay Modal State
-  const [isRazorpayOpen, setIsRazorpayOpen] = useState(false);
 
   const [form, setForm] = useState({
     title: 'Mr.',
@@ -135,22 +134,15 @@ export default function DelegateRegistrationSection({ onSuccess, defaultTierId }
       alert('Please accept the conference terms and conditions to proceed.');
       return;
     }
-
-    if (paymentOption === 'pay_now') {
-      alert("Online Payment Gateway Notice: Online payment is currently in Demo mode and not active (Coming Soon). Please use 'Register Now & Pay Later'.\n\nYour pass will be safely created as \"Provisional / Unpaid (Pay Later)\".");
-      setPaymentOption('pay_later');
+    if (!user && (!form.password || form.password.length < 4)) {
+      alert('Please create an account password (minimum 4 characters) to access the authenticated payment portal.');
+      return;
     }
 
-    executeRegistration(form.transactionReference || 'UNPAID-PROVISIONAL');
+    executeRegistration();
   };
 
-  const handleRazorpaySuccess = () => {
-    setIsRazorpayOpen(false);
-    alert("Online Payment Gateway Notice: Online payment is currently in Demo mode and not active (Coming Soon). Please use 'Register Now & Pay Later'.\n\nYour pass will be safely created as \"Provisional / Unpaid (Pay Later)\".");
-    executeRegistration('UNPAID-PROVISIONAL');
-  };
-
-  const executeRegistration = async (txnRef: string) => {
+  const executeRegistration = async () => {
     setIsProcessing(true);
     const cleanFirst = form.firstName.replace(/^(?:(?:Dr|Prof|Mr|Ms|Mrs|Er)\.?\s*)+/gi, '').trim();
     const cleanLast = form.lastName.replace(/^(?:(?:Dr|Prof|Mr|Ms|Mrs|Er)\.?\s*)+/gi, '').trim();
@@ -174,31 +166,32 @@ export default function DelegateRegistrationSection({ onSuccess, defaultTierId }
         baseAmount: selectedTier.basePrice,
         gstAmount: selectedTier.gstAmount,
         totalAmount: selectedTier.totalPrice,
-        paymentMethod: form.transactionReference ? 'Bank Transfer / Remittance (Pending)' : 'Pay Later / Pending Verification',
-        transactionReference: txnRef || 'UNPAID-PROVISIONAL',
-        paymentProofFileName: paymentProofFile ? paymentProofFile.name : undefined,
-        status: 'Provisional / Unpaid (Pay Later)'
+        paymentMethod: 'UPI / QR Code / Bank Transfer (Manual Verification)',
+        status: 'Not Paid'
       });
 
       if (res.success) {
         setConfirmedReg(res.data);
         
-        // Auto-register session in Auth Context
-        await authRegister({
-          email: form.email,
-          fullName: fullName,
-          title: form.title,
-          role: role,
-          organization: form.organization,
-          designation: form.designation,
-          mobileNumber: form.mobileNumber,
-          city: form.city,
-          country: form.country,
-          membershipType: form.membershipType,
-          membershipNumber: form.membershipNumber,
-          ticketId: res.data.ticketId,
-          passTier: selectedTier.name + ` (₹${selectedTier.totalPrice.toLocaleString()})`
-        });
+        // Auto-register session in Auth Context (establishing cookie when password provided)
+        if (!user || user.email.toLowerCase() !== form.email.trim().toLowerCase()) {
+          await authRegister({
+            email: form.email,
+            password: form.password,
+            fullName: fullName,
+            title: form.title,
+            role: role,
+            organization: form.organization,
+            designation: form.designation,
+            mobileNumber: form.mobileNumber,
+            city: form.city,
+            country: form.country,
+            membershipType: form.membershipType,
+            membershipNumber: form.membershipNumber,
+            ticketId: res.data.ticketId,
+            passTier: selectedTier.name + ` (₹${selectedTier.totalPrice.toLocaleString()})`
+          });
+        }
 
         // Trigger payment pending email notification with bank remittance instructions
         api.sendNotificationEmail({
@@ -239,31 +232,31 @@ export default function DelegateRegistrationSection({ onSuccess, defaultTierId }
           </p>
         </div>
 
-        {/* Confirmed Ticket & Account Creation Display */}
+        {/* Registration Saved — Next Step: Manual Payment & Verification */}
         {confirmedReg ? (
           <div className="bg-white rounded-3xl p-8 sm:p-12 border border-slate-200 shadow-2xl max-w-3xl mx-auto text-center space-y-8 animate-in fade-in duration-300">
-            <div className="w-16 h-16 bg-emerald-600 text-white rounded-2xl flex items-center justify-center mx-auto shadow-md">
-              <CheckCircle2 className="w-10 h-10" />
+            <div className="w-16 h-16 bg-amber-500 text-white rounded-2xl flex items-center justify-center mx-auto shadow-md">
+              <Clock className="w-10 h-10" />
             </div>
 
             <div className="space-y-2">
-              <span className="text-xs font-bold uppercase tracking-widest text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full">
-                Account Created &bull; Registration Confirmed
+              <span className="text-xs font-bold uppercase tracking-widest text-amber-900 bg-amber-100 px-3 py-1 rounded-full border border-amber-300">
+                Registration Saved &bull; Payment Status: Not Paid
               </span>
               <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-                Welcome to GUJCORR 2027, {confirmedReg.fullName}!
+                Complete Payment to Confirm Your Registration, {confirmedReg.fullName}
               </h3>
-              <p className="text-slate-600 text-sm max-w-md mx-auto">
-                Your delegate pass is registered. You can now login to the <strong>Master Home</strong> to access all author and conference tools.
+              <p className="text-slate-600 text-sm max-w-lg mx-auto">
+                Your delegate profile has been created. Please proceed to the official <strong>Payment Portal</strong> to pay via UPI QR Code or Bank Transfer and submit your payment details via the compulsory Google Form. Registration becomes <strong>Confirmed</strong> only after Admin verification.
               </p>
             </div>
 
-            {/* Official Delegate Badge Preview */}
-            <div className="p-6 bg-slate-900 text-white rounded-3xl text-left border-2 border-red-500 shadow-xl relative overflow-hidden max-w-md mx-auto">
+            {/* Delegate Pass Preview (Not Yet Confirmed) */}
+            <div className="p-6 bg-slate-900 text-white rounded-3xl text-left border-2 border-amber-500 shadow-xl relative overflow-hidden max-w-md mx-auto">
               <div className="flex items-center justify-between pb-4 border-b border-slate-800">
                 <div>
-                  <div className="text-[10px] font-black uppercase tracking-widest text-red-400">GUJCORR 2027</div>
-                  <div className="text-xs font-bold text-slate-300">Official Delegate Pass</div>
+                  <div className="text-[10px] font-black uppercase tracking-widest text-amber-400">GUJCORR 2027</div>
+                  <div className="text-xs font-bold text-slate-300">Provisional Delegate Pass</div>
                 </div>
                 <div className="w-12 h-12 bg-white rounded-xl p-1 shrink-0 flex items-center justify-center">
                   <img 
@@ -285,35 +278,29 @@ export default function DelegateRegistrationSection({ onSuccess, defaultTierId }
                     ID: {confirmedReg.ticketId}
                   </span>
                 </div>
-                {confirmedReg.transactionRef && (
-                  <div className="text-[10px] text-emerald-400 font-mono pt-1">
-                    Txn Ref: {confirmedReg.transactionRef}
-                  </div>
-                )}
               </div>
 
               <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-[10px] text-slate-400">
-                <span>18–20 Feb 2027 &bull; Vadodara</span>
-                <span className="text-emerald-400 font-bold">Status: {confirmedReg.status}</span>
+                <span>Payable: ₹{selectedTier.totalPrice.toLocaleString('en-IN')}</span>
+                <span className="text-amber-400 font-bold">Status: Not Paid</span>
               </div>
             </div>
 
             <div className="flex flex-col sm:flex-row justify-center gap-3">
               <Link
-                href="/masterhome"
+                href={`/payment?tier=${selectedTier.id}`}
                 className="bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm px-8 py-3.5 rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2"
               >
-                <span>Enter Master Home Portal</span>
+                <span>Proceed to Payment Page</span>
                 <ArrowRight className="w-4 h-4" />
               </Link>
 
-              <button
-                type="button"
-                onClick={() => window.print()}
+              <Link
+                href="/masterhome"
                 className="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm px-6 py-3.5 rounded-xl transition-colors flex items-center justify-center gap-2"
               >
-                <Download className="w-4 h-4" /> Print Badge
-              </button>
+                <LayoutDashboard className="w-4 h-4" /> Go to Master Home
+              </Link>
             </div>
           </div>
         ) : (
@@ -543,6 +530,23 @@ export default function DelegateRegistrationSection({ onSuccess, defaultTierId }
                       />
                     </div>
                   </div>
+
+                  {!user && (
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Create Account Password * (Required to access Payment Portal)
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        minLength={4}
+                        placeholder="Minimum 4 characters"
+                        value={form.password}
+                        onChange={(e) => setForm({ ...form, password: e.target.value })}
+                        className="w-full py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* 3. Professional Organization */}
@@ -621,152 +625,23 @@ export default function DelegateRegistrationSection({ onSuccess, defaultTierId }
                   )}
                 </div>
 
-                {/* 5. Payment Choice: Pay Later or Pay Now */}
+                {/* 5. Official Payment & Verification Workflow */}
                 <div className="space-y-3 pt-3 border-t border-slate-200">
                   <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-800">
-                    5. Payment Option
+                    5. Payment Method (Manual UPI QR / Bank Transfer &amp; Google Form Verification)
                   </label>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div
-                      onClick={() => setPaymentOption('pay_later')}
-                      className={`p-4 rounded-2xl border-2 transition-all cursor-pointer ${
-                        paymentOption === 'pay_later'
-                          ? 'border-teal-600 bg-teal-50/50 shadow-xs'
-                          : 'border-slate-200 bg-white hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                          paymentOption === 'pay_later' ? 'border-teal-600 bg-teal-600 text-white' : 'border-slate-300'
-                        }`}>
-                          {paymentOption === 'pay_later' && <Check className="w-2.5 h-2.5" />}
-                        </span>
-                        <h4 className="font-extrabold text-slate-900 text-xs sm:text-sm">Register Now &amp; Pay Later</h4>
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-1 pl-6">
-                        Activate your account immediately. Pay via Bank NEFT / PO / On-site before 25 Dec 2026.
-                      </p>
+                  <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2 text-xs text-slate-700">
+                    <div className="font-extrabold text-slate-900 flex items-center gap-2">
+                      <QrCode className="w-4 h-4 text-red-600" />
+                      <span>Next Step After Registration: Pay via UPI QR or Bank Transfer</span>
                     </div>
-
-                    <div
-                      onClick={() => {
-                        alert("Online Payment Gateway Notice: Online payment is currently in Demo mode and not active (Coming Soon). Please use 'Register Now & Pay Later'.\n\nYour pass will be safely created as \"Provisional / Unpaid (Pay Later)\".");
-                        setPaymentOption('pay_later');
-                      }}
-                      className="p-4 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/80 hover:bg-slate-100 transition-all cursor-pointer relative"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="w-4 h-4 rounded-full border border-slate-300 flex items-center justify-center text-slate-400">
-                          </span>
-                          <h4 className="font-extrabold text-slate-600 text-xs sm:text-sm">Pay Now Online (Razorpay)</h4>
-                        </div>
-                        <span className="text-[10px] font-black uppercase tracking-wider bg-amber-100 text-amber-800 px-2 py-0.5 rounded border border-amber-300 shadow-2xs">
-                          Demo / Coming Soon
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-1 pl-6">
-                        Online payment gateway is in Demo mode. Real online checkout coming soon.
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Official Bank Remittance Information Card */}
-                  <div className="space-y-4 pt-2">
-                    <div className="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
-                      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                        <div>
-                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-red-700 bg-red-50 px-2 py-0.5 rounded">
-                            Official Remittance Account (Bank NEFT / RTGS)
-                          </span>
-                          <div className="text-xs font-bold text-slate-900 mt-1">
-                            {CONFERENCE_INFO.bankDetails.accountName}
-                          </div>
-                          <div className="text-[11px] text-slate-600">
-                            {CONFERENCE_INFO.bankDetails.bankName}, {CONFERENCE_INFO.bankDetails.branch}
-                          </div>
-                        </div>
-
-                        {/* Payment QR Code */}
-                        <div className="text-center shrink-0">
-                          <img
-                            src={CONFERENCE_INFO.bankDetails.qrCodeImage}
-                            alt="Scan QR for Payment"
-                            className="w-24 h-24 object-contain border-2 border-slate-300 rounded-lg mx-auto shadow-2xs"
-                            onError={(e) => { (e.currentTarget as HTMLElement).style.display = 'none'; }}
-                          />
-                          <span className="text-[9px] font-bold text-slate-600 block mt-1">
-                            Scan QR for Remittance
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] pt-2 border-t border-slate-100">
-                        <div>
-                          <span className="text-slate-400 block text-[9px] uppercase font-bold">A/C Number</span>
-                          <span className="font-mono font-bold text-slate-900">{CONFERENCE_INFO.bankDetails.accountNumber}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block text-[9px] uppercase font-bold">IFSC Code</span>
-                          <span className="font-mono font-bold text-slate-900">{CONFERENCE_INFO.bankDetails.ifscCode}</span>
-                        </div>
-                        <div>
-                          <span className="text-slate-400 block text-[9px] uppercase font-bold">MICR Code</span>
-                          <span className="font-mono font-bold text-slate-900">{CONFERENCE_INFO.bankDetails.micrCode}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Optional Transaction Reference Input */}
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Transaction Reference / UTR Number (Optional if already transferred)
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="Leave blank if paying later, or enter UTR / NEFT Ref"
-                        value={form.transactionReference}
-                        onChange={(e) => setForm({ ...form, transactionReference: e.target.value })}
-                        className="w-full py-2.5 px-3 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm font-mono text-slate-900 uppercase"
-                      />
-                    </div>
-
-                    {/* Optional Payment Proof File Upload */}
-                    <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Upload Remittance Slip / Transfer Receipt (Optional)
-                      </label>
-                      <input
-                        ref={paymentProofInputRef}
-                        type="file"
-                        accept=".pdf,.png,.jpg,.jpeg"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) {
-                            const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
-                            setPaymentProofFile({ name: file.name, size: `${sizeMb} MB` });
-                            setForm(prev => ({ ...prev, paymentProofFileName: file.name }));
-                          }
-                        }}
-                        className="hidden"
-                      />
-                      <div 
-                        onClick={() => paymentProofInputRef.current?.click()}
-                        className="p-3 bg-white border-2 border-dashed border-slate-300 hover:border-red-400 rounded-xl text-center cursor-pointer transition-colors"
-                      >
-                        {paymentProofFile ? (
-                          <div className="flex items-center justify-between text-xs font-bold text-emerald-700 px-2">
-                            <span className="truncate max-w-[200px]">{paymentProofFile.name} ({paymentProofFile.size})</span>
-                            <span className="text-[10px] text-red-600 underline">Change</span>
-                          </div>
-                        ) : (
-                          <div className="text-xs text-slate-600 font-medium">
-                            Click to upload bank transfer receipt (Optional)
-                          </div>
-                        )}
-                      </div>
-                    </div>
+                    <p className="leading-relaxed text-slate-600">
+                      After saving your registration details below, you will be guided to our authenticated <strong>Payment Portal</strong> containing the official <strong>Union Bank of India</strong> account details, the official <strong>UPI Payment QR Code</strong>, and the compulsory <strong>Google Form</strong> to submit your transaction details and payment screenshot.
+                    </p>
+                    <p className="text-[11px] font-semibold text-amber-800">
+                      Note: Registration remains <strong>Not Paid / Pending Verification</strong> until verified and approved by the GUJCORR Admin team.
+                    </p>
                   </div>
                 </div>
 
@@ -803,10 +678,10 @@ export default function DelegateRegistrationSection({ onSuccess, defaultTierId }
                   className="w-full bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-extrabold text-sm sm:text-base py-4 rounded-2xl shadow-md hover:shadow-xl transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 active:scale-98"
                 >
                   {isProcessing ? (
-                    <span>Creating Account &amp; Issuing Credentials...</span>
+                    <span>Saving Registration Details...</span>
                   ) : (
                     <>
-                      Complete Registration (Pay Later) <ArrowRight className="w-5 h-5" />
+                      Save Registration &amp; Proceed to Payment <ArrowRight className="w-5 h-5" />
                     </>
                   )}
                 </button>
@@ -819,21 +694,6 @@ export default function DelegateRegistrationSection({ onSuccess, defaultTierId }
         )}
 
       </div>
-
-      {/* Razorpay Checkout Modal */}
-      <RazorpayModal
-        isOpen={isRazorpayOpen}
-        onClose={() => setIsRazorpayOpen(false)}
-        amount={selectedTier.totalPrice}
-        description={`GUJCORR 2027 - ${selectedTier.name}`}
-        prefill={{
-          name: `${form.title} ${form.firstName} ${form.lastName}`.trim(),
-          email: form.email,
-          contact: form.mobileNumber
-        }}
-        onSuccess={handleRazorpaySuccess}
-        onFailure={(err) => alert(`Payment Failed: ${err.description}`)}
-      />
 
     </section>
   );

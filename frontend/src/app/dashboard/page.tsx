@@ -1126,15 +1126,23 @@ export default function DashboardPage() {
                 <div className="space-y-1">
                   <h4 className="text-lg font-extrabold text-slate-900">No Delegate Pass Registered</h4>
                   <p className="text-xs sm:text-sm text-slate-500 max-w-sm mx-auto">
-                    Select your pass category (Member ₹4,720, Non-Member ₹7,670, Student ₹1,770). Pay online or pay later via bank remittance.
+                    Select your pass category (Member ₹4,720, Non-Member ₹7,670, Student ₹1,770) and complete payment via UPI QR or bank transfer.
                   </p>
                 </div>
-                <Link
-                  href="/registration"
-                  className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white font-bold text-xs sm:text-sm px-6 py-3 rounded-xl shadow-xs transition-colors"
-                >
-                  <CreditCard className="w-4 h-4" /> Select Pass Tier
-                </Link>
+                <div className="flex flex-wrap items-center justify-center gap-3">
+                  <Link
+                    href="/registration"
+                    className="inline-flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white font-bold text-xs sm:text-sm px-6 py-3 rounded-xl shadow-xs transition-colors"
+                  >
+                    <CreditCard className="w-4 h-4" /> Select Pass Tier
+                  </Link>
+                  <Link
+                    href="/payment"
+                    className="inline-flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm px-6 py-3 rounded-xl shadow-xs transition-colors"
+                  >
+                    <QrCode className="w-4 h-4" /> Go to Payment Portal
+                  </Link>
+                </div>
               </div>
             ) : (
               <div className="max-w-2xl">
@@ -1143,8 +1151,18 @@ export default function DashboardPage() {
                     
                     <div className="flex items-start justify-between gap-4">
                       <div>
-                        <span className="text-[10px] font-black uppercase tracking-wider bg-red-600 text-white px-2.5 py-0.5 rounded">
-                          Official Badge
+                        <span className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded ${
+                          (() => {
+                            const s = (reg.status || '').toLowerCase();
+                            const isPaid = !(s.includes('unpaid') || s.includes('not paid') || s.includes('provisional') || s.includes('pending') || s.includes('hold') || s.includes('reject')) && (s.includes('confirmed') || s.includes('paid'));
+                            return isPaid ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-900 border border-amber-300';
+                          })()
+                        }`}>
+                          {(() => {
+                            const s = (reg.status || '').toLowerCase();
+                            const isPaid = !(s.includes('unpaid') || s.includes('not paid') || s.includes('provisional') || s.includes('pending') || s.includes('hold') || s.includes('reject')) && (s.includes('confirmed') || s.includes('paid'));
+                            return isPaid ? 'Confirmed Badge' : (reg.status || 'Not Paid');
+                          })()}
                         </span>
                         <h4 className="text-xl font-extrabold text-slate-900 mt-2">{reg.fullName}</h4>
                         <div className="text-xs font-bold text-teal-800">{reg.designation}</div>
@@ -1166,18 +1184,33 @@ export default function DashboardPage() {
                       </div>
                     </div>
 
-                    <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
+                    <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
                       <div>
-                        <span className="text-slate-400 block text-[10px]">Payment Status:</span>
+                        <span className="text-slate-400 block text-[10px]">Payment &amp; Registration Status:</span>
                         <strong className="text-slate-900">
                           {(() => {
                             const s = (reg.status || '').toLowerCase();
-                            const isPaid = !(s.includes('unpaid') || s.includes('provisional') || s.includes('pending') || s.includes('hold')) && (s.includes('confirmed') || s.includes('paid'));
-                            return isPaid ? 'Confirmed & Paid (₹' + (reg.totalAmount || 1770)?.toLocaleString() + ')' : 'Provisional / Unpaid (Pay Later)';
+                            const isPaid = !(s.includes('unpaid') || s.includes('not paid') || s.includes('provisional') || s.includes('pending') || s.includes('hold') || s.includes('reject')) && (s.includes('confirmed') || s.includes('paid'));
+                            if (isPaid) return 'Confirmed (₹' + (reg.totalAmount || 4720)?.toLocaleString('en-IN') + ')';
+                            if (s.includes('pending verification')) return 'Pending Verification';
+                            if (s.includes('reject')) return 'Rejected — Resubmit Payment';
+                            return 'Not Paid';
                           })()}
                         </strong>
                       </div>
                       <div className="flex items-center gap-2">
+                        {(() => {
+                          const s = (reg.status || '').toLowerCase();
+                          const isPaid = !(s.includes('unpaid') || s.includes('not paid') || s.includes('provisional') || s.includes('pending') || s.includes('hold') || s.includes('reject')) && (s.includes('confirmed') || s.includes('paid'));
+                          return !isPaid ? (
+                            <Link
+                              href="/payment"
+                              className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors flex items-center gap-1.5"
+                            >
+                              <CreditCard className="w-3.5 h-3.5" /> Complete / Track Payment
+                            </Link>
+                          ) : null;
+                        })()}
                         <button
                           onClick={() => window.print()}
                           className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs px-4 py-2 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"

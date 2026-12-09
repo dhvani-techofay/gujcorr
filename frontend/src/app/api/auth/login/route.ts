@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
 
       // Constant time/generic error to prevent account enumeration
       return NextResponse.json(
-        { success: false, message: 'Invalid administrative email or password.' },
+        { success: false, code: 'USER_NOT_FOUND', message: 'Invalid email or password.' },
         { status: 401 }
       );
     }
@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
       });
 
       return NextResponse.json(
-        { success: false, message: 'Invalid administrative email or password.' },
+        { success: false, code: 'INVALID_PASSWORD', message: 'Invalid email or password.' },
         { status: 401 }
       );
     }

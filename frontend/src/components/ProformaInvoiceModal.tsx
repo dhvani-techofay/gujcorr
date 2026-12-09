@@ -14,8 +14,8 @@ import {
   Lock,
   Sparkles
 } from 'lucide-react';
+import Link from 'next/link';
 import { CONFERENCE_INFO, REGISTRATION_TIERS } from '../data/mockData';
-import RazorpayModal, { RazorpayPaymentResult } from './RazorpayModal';
 
 interface ProformaInvoiceModalProps {
   isOpen: boolean;
@@ -41,11 +41,6 @@ export default function ProformaInvoiceModal({ isOpen, onClose, initialData }: P
   const [quantity, setQuantity] = useState(initialData?.quantity || 1);
   const [invoiceNumber] = useState(`GUJCORR-PI-${Math.floor(10000 + Math.random() * 90000)}`);
   const [invoiceDate] = useState(new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }));
-  
-  // Payment Status & Razorpay State
-  const [isRazorpayOpen, setIsRazorpayOpen] = useState(false);
-  const [isPaid, setIsPaid] = useState(false);
-  const [razorpayTxnId, setRazorpayTxnId] = useState('');
 
   if (!isOpen) return null;
 
@@ -58,13 +53,6 @@ export default function ProformaInvoiceModal({ isOpen, onClose, initialData }: P
 
   const handlePrint = () => {
     window.print();
-  };
-
-  const handleRazorpaySuccess = (result: RazorpayPaymentResult) => {
-    setIsRazorpayOpen(false);
-    setIsPaid(true);
-    setInvoiceType('TAX INVOICE');
-    setRazorpayTxnId(result.razorpay_payment_id);
   };
 
   return (
@@ -91,15 +79,13 @@ export default function ProformaInvoiceModal({ isOpen, onClose, initialData }: P
           </div>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                alert("Online Payment Gateway Notice: Online payment is currently in Demo mode and not active (Coming Soon). Please use 'Register Now & Pay Later' / Bank Transfer (NEFT/RTGS) remittance using the bank details on this invoice.\n\nYour pass will be safely maintained as \"Provisional / Unpaid (Pay Later)\".");
-              }}
-              className="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 text-xs font-bold px-4 py-2 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+            <Link
+              href="/payment"
+              onClick={onClose}
+              className="bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 rounded-xl transition-colors flex items-center gap-1.5 shadow-xs"
             >
-              <CreditCard className="w-3.5 h-3.5 text-amber-700" /> Online Pay (Demo / Coming Soon)
-            </button>
+              <CreditCard className="w-3.5 h-3.5 text-amber-400" /> Go to Payment Portal
+            </Link>
 
             <button
               onClick={handlePrint}
@@ -118,14 +104,6 @@ export default function ProformaInvoiceModal({ isOpen, onClose, initialData }: P
 
         {/* PRINTABLE INVOICE DOCUMENT */}
         <div className="p-6 sm:p-8 border-2 border-slate-200 rounded-2xl space-y-6 bg-white text-slate-900 print:border-none print:p-0 relative">
-          
-          {/* Paid Stamp watermark */}
-          {isPaid && (
-            <div className="absolute top-1/3 right-12 transform rotate-[-20deg] border-4 border-emerald-600 text-emerald-600 px-6 py-2 rounded-2xl font-black text-2xl tracking-widest opacity-80 pointer-events-none select-none">
-              PAID ONLINE
-              <div className="text-[10px] font-mono tracking-normal">{razorpayTxnId}</div>
-            </div>
-          )}
 
           {/* 1. Header with Organizers & Document Title */}
           <div className="flex flex-col sm:flex-row items-start justify-between gap-4 pb-6 border-b-2 border-slate-900">
@@ -145,9 +123,7 @@ export default function ProformaInvoiceModal({ isOpen, onClose, initialData }: P
             </div>
 
             <div className="text-right sm:shrink-0">
-              <span className={`text-sm sm:text-base font-black uppercase tracking-wider px-3 py-1 rounded inline-block ${
-                isPaid ? 'bg-emerald-700 text-white' : 'bg-slate-900 text-white'
-              }`}>
+              <span className="text-sm sm:text-base font-black uppercase tracking-wider px-3 py-1 rounded inline-block bg-slate-900 text-white">
                 {invoiceType}
               </span>
               <div className="text-xs font-mono font-bold text-slate-800 mt-2">
@@ -156,11 +132,6 @@ export default function ProformaInvoiceModal({ isOpen, onClose, initialData }: P
               <div className="text-xs text-slate-500">
                 Date: <strong>{invoiceDate}</strong>
               </div>
-              {isPaid && (
-                <div className="text-[10px] text-emerald-700 font-mono font-bold mt-1">
-                  Razorpay Txn: {razorpayTxnId}
-                </div>
-              )}
             </div>
           </div>
 
@@ -266,9 +237,9 @@ export default function ProformaInvoiceModal({ isOpen, onClose, initialData }: P
             {/* Bank Remittance Instructions */}
             <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 text-xs sm:w-1/2 space-y-1">
               <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-900 block">
-                Direct NEFT / RTGS Remittance Bank Details:
+                Direct UPI / NEFT / RTGS Remittance Bank Details:
               </span>
-              <div className="text-[11px] text-slate-700">Bank: <strong>{CONFERENCE_INFO.bankDetails.bankName}, Dandia Bazar</strong></div>
+              <div className="text-[11px] text-slate-700">Bank: <strong>{CONFERENCE_INFO.bankDetails.bankName}</strong> ({CONFERENCE_INFO.bankDetails.branch})</div>
               <div className="text-[11px] text-slate-700">Account: <strong>{CONFERENCE_INFO.bankDetails.accountName}</strong></div>
               <div className="text-[11px] text-slate-700 font-mono">A/C No: <strong>{CONFERENCE_INFO.bankDetails.accountNumber}</strong></div>
               <div className="text-[11px] text-slate-700 font-mono">IFSC: <strong>{CONFERENCE_INFO.bankDetails.ifscCode}</strong> &bull; MICR: <strong>{CONFERENCE_INFO.bankDetails.micrCode}</strong></div>
@@ -323,21 +294,6 @@ export default function ProformaInvoiceModal({ isOpen, onClose, initialData }: P
         </div>
 
       </div>
-
-      {/* Razorpay Checkout Modal */}
-      <RazorpayModal
-        isOpen={isRazorpayOpen}
-        onClose={() => setIsRazorpayOpen(false)}
-        amount={totalAmount}
-        description={`GUJCORR 2027 Invoice: ${invoiceNumber}`}
-        prefill={{
-          name: contactName,
-          email: initialData?.email || 'iim.barodachapter@gmail.com',
-          contact: '+91 9988881674'
-        }}
-        onSuccess={handleRazorpaySuccess}
-        onFailure={(err) => alert(`Payment Failed: ${err.description}`)}
-      />
 
     </div>
   );

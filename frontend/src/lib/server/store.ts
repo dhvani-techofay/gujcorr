@@ -37,6 +37,7 @@ export interface ContentSection {
 export interface StoreData {
   users: AdminUser[];
   registrations: any[];
+  payments?: any[];
   papers: any[];
   booths: any[];
   inquiries: any[];
@@ -147,8 +148,8 @@ function createInitialStore(): StoreData {
       phone: '+91 9988881674',
       bankDetails: {
         bankName: 'Union Bank of India',
-        branch: 'Dandia Bazar Branch, Vadodara - 390001',
-        accountName: 'The Indian Institute of Metals Baroda Chapter',
+        branch: 'Dandia Bazar, Vadodara – 390001',
+        accountName: 'Indian Institute of Metals',
         accountNumber: '520101234030441',
         ifscCode: 'UBIN0901555',
         micrCode: '390026037'
@@ -185,6 +186,7 @@ function createInitialStore(): StoreData {
   return {
     users: defaultUsers,
     registrations: [],
+    payments: [],
     papers: [],
     booths: defaultBooths,
     inquiries: [],
@@ -200,6 +202,9 @@ let memoryStore: StoreData | null = null;
 
 export function getStore(): StoreData {
   if (memoryStore) {
+    if (!Array.isArray(memoryStore.payments)) {
+      memoryStore.payments = [];
+    }
     return memoryStore;
   }
 
@@ -207,6 +212,9 @@ export function getStore(): StoreData {
     if (fs.existsSync(DATA_FILE_PATH)) {
       const raw = fs.readFileSync(DATA_FILE_PATH, 'utf-8');
       memoryStore = JSON.parse(raw);
+      if (memoryStore && !Array.isArray(memoryStore.payments)) {
+        memoryStore.payments = [];
+      }
       return memoryStore!;
     }
   } catch (err) {

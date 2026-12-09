@@ -116,12 +116,16 @@ export const CONFERENCE_INFO = {
 
   bankDetails: {
     bankName: "Union Bank of India",
-    branch: "Dandia Bazar branch, Vadodara-390001",
+    branch: "Dandia Bazar, Vadodara – 390001",
     accountName: "Indian Institute of Metals",
     accountNumber: "520101234030441",
     ifscCode: "UBIN0901555",
     micrCode: "390026037",
     qrCodeImage: "/images/payment-qr.jpg"
+  },
+
+  paymentForm: {
+    googleFormUrl: "https://forms.gle/QWF4yPrA2K4ZmnrA9"
   },
 
   contact: {

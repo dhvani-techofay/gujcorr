@@ -217,6 +217,7 @@ export function getPaymentPendingEmailHtml(data: {
   email: string;
   category: string;
   totalAmount: number;
+  transactionId?: string;
   baseUrl?: string;
 }) {
   const baseUrl = getBaseUrl(data.baseUrl);
@@ -240,36 +241,35 @@ export function getPaymentPendingEmailHtml(data: {
   <body>
     <div class="card">
       <div class="header">
-        <div class="badge">Provisional Booking</div>
-        <h2 style="margin:0; font-size:22px;">Provisional Registration &amp; Proforma Invoice</h2>
-        <p style="margin:6px 0 0 0; font-size:12px; color:#fef3c7;">Awaiting Wire Transfer / Online Checkout</p>
+        <div class="badge">${data.transactionId ? 'Pending Admin Verification' : 'Payment Required'}</div>
+        <h2 style="margin:0; font-size:22px;">${data.transactionId ? 'Payment Details Received (Pending Verification)' : 'Registration Saved &amp; Payment Instructions'}</h2>
+        <p style="margin:6px 0 0 0; font-size:12px; color:#fef3c7;">${data.transactionId ? 'Awaiting Secretariat UTR &amp; Screenshot Verification' : 'Awaiting UPI / Bank Transfer &amp; Google Form Submission'}</p>
       </div>
       <div class="content">
         <p>Dear <strong>${data.fullName}</strong>,</p>
-        <p>Your provisional delegate seat for <strong>GUJCORR 2027</strong> has been reserved. Please complete your registration payment to confirm your digital badge.</p>
+        <p>${data.transactionId ? 'We have received your payment reference for <strong>GUJCORR 2027</strong>. Your payment status is currently <strong>Pending Verification</strong>. Your registration will be marked <strong>Confirmed</strong> only after our secretariat verifies your Transaction ID / UTR and payment screenshot.' : 'Your delegate registration details for <strong>GUJCORR 2027</strong> have been saved with status <strong>Not Paid</strong>. Please complete payment via UPI QR or Bank Transfer and submit the official Google Form to confirm your badge.'}</p>
         
         <div class="box">
-          <strong>Registration Summary:</strong><br>
-          &bull; <strong>Provisional Ticket ID:</strong> <span style="font-family:monospace; font-weight:bold; color:#d97706;">${data.ticketId}</span><br>
-          &bull; <strong>Pass Tier:</strong> ${data.category}<br>
-          &bull; <strong>Total Amount Due (with 18% GST):</strong> <span style="font-size:16px; font-weight:bold; color:#0f172a;">₹${data.totalAmount.toLocaleString('en-IN')}</span><br>
-          &bull; <strong>SAC Code:</strong> 998397 (Scientific &amp; Technical Services)
+          <strong>Registration &amp; Payment Summary:</strong><br>
+          &bull; <strong>Reference ID:</strong> <span style="font-family:monospace; font-weight:bold; color:#d97706;">${data.ticketId}</span><br>
+          &bull; <strong>Registration Category:</strong> ${data.category}<br>
+          &bull; <strong>Payable Amount (incl. 18% GST):</strong> <span style="font-size:16px; font-weight:bold; color:#0f172a;">₹${data.totalAmount.toLocaleString('en-IN')}</span><br>
+          ${data.transactionId ? `&bull; <strong>Transaction ID / UTR:</strong> <span style="font-family:monospace; font-weight:bold;">${data.transactionId}</span><br>` : ''}
+          &bull; <strong>Status:</strong> <strong>${data.transactionId ? 'Pending Verification' : 'Not Paid'}</strong>
         </div>
 
-        <p><strong>Bank Wire Transfer / NEFT / RTGS Coordinates:</strong></p>
+        <p><strong>Official Bank Account Details (Union Bank of India):</strong></p>
         <div class="bank-box">
           <strong>Bank Name:</strong> Union Bank of India<br>
-          <strong>Branch:</strong> Dandia Bazar, Vadodara<br>
-          <strong>Account Name:</strong> INDIAN INSTITUTE OF METALS BARODA CHAPTER<br>
+          <strong>Branch:</strong> Dandia Bazar, Vadodara – 390001<br>
+          <strong>Account Name:</strong> Indian Institute of Metals<br>
           <strong>Account Number:</strong> 520101234030441<br>
           <strong>IFSC Code:</strong> UBIN0901555<br>
-          <strong>Account Type:</strong> Savings Account
+          <strong>MICR Code:</strong> 390026037
         </div>
 
-        <p>After transferring, please share your UTR / Transaction Reference number with the secretariat to receive your verified confirmed badge.</p>
-
         <div style="text-align: center;">
-          <a href="${baseUrl}/invoice" class="cta">View Proforma GST Invoice &rarr;</a>
+          <a href="${baseUrl}/payment" class="cta">Open Payment &amp; Status Portal &rarr;</a>
         </div>
       </div>
       <div class="footer">
@@ -887,6 +887,70 @@ export function getPaperStatusNotificationEmailHtml(data: {
       </div>
       <div class="footer">
         <strong>GUJCORR 2027 Technical Secretariat</strong> &bull; iim.barodachapter@gmail.com
+      </div>
+    </div>
+  </body>
+  </html>
+  `;
+}
+
+// 12. Payment Verification Rejected Notification Template
+export function getPaymentRejectedEmailHtml(data: {
+  ticketId: string;
+  fullName: string;
+  email: string;
+  category: string;
+  amount: number;
+  transactionRef: string;
+  reason?: string;
+  baseUrl?: string;
+}) {
+  const baseUrl = getBaseUrl(data.baseUrl);
+  return `
+  <!DOCTYPE html>
+  <html>
+  <head>
+    <meta charset="utf-8">
+    <style>
+      body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #f8fafc; color: #1e293b; margin: 0; padding: 20px; }
+      .card { max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+      .header { background: #dc2626; color: #ffffff; padding: 28px 24px; text-align: center; }
+      .badge { display: inline-block; background: #7f1d1d; color: #fecaca; font-size: 11px; font-weight: 800; text-transform: uppercase; padding: 4px 10px; border-radius: 6px; margin-bottom: 8px; }
+      .content { padding: 28px 24px; line-height: 1.6; font-size: 14px; }
+      .box { background: #fef2f2; border-left: 4px solid #dc2626; padding: 14px 18px; border-radius: 8px; margin: 18px 0; }
+      .cta { display: inline-block; background: #dc2626; color: #ffffff !important; font-weight: bold; text-decoration: none; padding: 12px 24px; border-radius: 10px; margin-top: 14px; }
+      .footer { background: #f8fafc; border-top: 1px solid #e2e8f0; padding: 18px 24px; font-size: 11px; color: #64748b; text-align: center; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="header">
+        <div class="badge">Payment Verification Rejected</div>
+        <h2 style="margin:0; font-size:22px;">Action Required: Payment Could Not Be Verified</h2>
+        <p style="margin:6px 0 0 0; font-size:12px; color:#fee2e2;">GUJCORR 2027 Finance &amp; Secretariat Desk</p>
+      </div>
+      <div class="content">
+        <p>Dear <strong>${data.fullName}</strong>,</p>
+        <p>Our finance team could not verify the payment details submitted for your <strong>GUJCORR 2027</strong> registration.</p>
+
+        <div class="box">
+          <strong>Submitted Reference Details:</strong><br>
+          &bull; <strong>Reference ID:</strong> ${data.ticketId}<br>
+          &bull; <strong>Category:</strong> ${data.category}<br>
+          &bull; <strong>Expected Amount:</strong> ₹${data.amount.toLocaleString('en-IN')}<br>
+          &bull; <strong>Transaction ID / UTR:</strong> ${data.transactionRef}<br>
+          &bull; <strong>Status:</strong> <strong style="color:#dc2626;">Rejected</strong>
+          ${data.reason ? `<br>&bull; <strong>Admin Remarks:</strong> ${data.reason}` : ''}
+        </div>
+
+        <p>Please review your Transaction ID / UTR and payment screenshot, resubmit the official Google Form if required, and update your payment verification details on the GUJCORR Payment Portal.</p>
+
+        <div style="text-align: center;">
+          <a href="${baseUrl}/payment" class="cta">Resubmit Payment Details &rarr;</a>
+        </div>
+      </div>
+      <div class="footer">
+        <strong>GUJCORR 2027 Secretariat</strong> &bull; iim.barodachapter@gmail.com &bull; +91 99888 81674
       </div>
     </div>
   </body>

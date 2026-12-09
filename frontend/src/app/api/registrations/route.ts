@@ -1,18 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSessionFromRequest, hasCapability } from '@/lib/server/auth';
 import { dbGetRegistrations, dbInsertRegistration, dbAppendAuditLog } from '@/lib/server/db';
+import { REGISTRATION_TIERS } from '@/data/conference';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET(request: NextRequest) {
   try {
+    const session = getSessionFromRequest(request);
+    if (!session) {
+      return NextResponse.json(
+        { success: false, message: 'Authentication required to view registrations.' },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const status = searchParams.get('status');
     const search = searchParams.get('search');
 
     const list = await dbGetRegistrations({ status, search });
+    const isStaff = hasCapability(session.role, 'manage_registrations');
+    const cleanEmail = session.email.trim().toLowerCase();
+
+    // Non-staff users can ONLY access their own registration record
+    const scopedList = isStaff
+      ? list
+      : list.filter((r: any) => (r.email || '').trim().toLowerCase() === cleanEmail);
+
     return NextResponse.json(
-      { success: true, data: list },
+      { success: true, data: scopedList },
       {
         headers: {
           'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
@@ -36,7 +54,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const saved = await dbInsertRegistration(body);
+    // Enforce canonical registration fees from REGISTRATION_TIERS if category matches
+    const matchedTier = REGISTRATION_TIERS.find(
+      t => t.name.toLowerCase() === (body.category || '').toLowerCase() || t.id === body.categoryId
+    );
+
+    // Never trust client-submitted Confirmed / Paid / Approved status
+    const sanitizedPayload = {
+      ...body,
+      category: matchedTier ? matchedTier.name : body.category,
+      tierName: matchedTier ? matchedTier.name : body.tierName,
+      baseAmount: matchedTier ? matchedTier.basePrice : Number(body.baseAmount) || 0,
+      gstAmount: matchedTier ? matchedTier.gstAmount : Number(body.gstAmount) || 0,
+      totalAmount: matchedTier ? matchedTier.totalPrice : Number(body.totalAmount) || 0,
+      status: 'Not Paid'
+    };
+
+    const saved = await dbInsertRegistration(sanitizedPayload);
     const ip = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || '127.0.0.1';
 
     await dbAppendAuditLog({
@@ -45,7 +79,7 @@ export async function POST(request: NextRequest) {
       action: 'SUBMIT_DELEGATE_REGISTRATION',
       resourceType: 'Registration',
       resourceId: saved.ticketId || saved.id,
-      details: `New delegate pass registration: ${saved.ticketId} (${saved.category || saved.tierName || 'Delegate'})`,
+      details: `Delegate pass registration recorded (${saved.status}): ${saved.ticketId} (${saved.category || saved.tierName || 'Delegate'})`,
       ipAddress: ip,
       status: 'Success'
     });
@@ -53,7 +87,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: saved,
-      message: 'Registration confirmed and recorded in live database successfully.'
+      message: 'Registration saved with status "Not Paid". Please complete payment and submit payment details for verification.'
     });
   } catch (err: any) {
     console.error('[API/REGISTRATIONS] Submission error:', err);

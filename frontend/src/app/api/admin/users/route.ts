@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionFromRequest, hasCapability, hashPassword, StaffRole } from '@/lib/server/auth';
+import { getSessionFromRequest, hasCapability, hashPassword, StaffRole, isStaffRole } from '@/lib/server/auth';
 import { dbGetUsers, dbInsertUser, dbUpdateUserStatus, dbAppendAuditLog } from '@/lib/server/db';
 
 export async function GET(request: NextRequest) {
@@ -13,8 +13,10 @@ export async function GET(request: NextRequest) {
     }
 
     const users = await dbGetUsers();
-    // Exclude password hashes!
-    const safeUsers = users.map(u => ({
+    // Exclude password hashes and filter to staff roles for the Staff Admin panel!
+    const safeUsers = users
+      .filter(u => isStaffRole(u.role))
+      .map(u => ({
       id: u.id,
       email: u.email,
       username: u.username,
