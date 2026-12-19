@@ -1,15 +1,24 @@
 import { neon } from '@neondatabase/serverless';
 import { getStore, saveStore, StoreData } from './store';
 
-const DEFAULT_DATABASE_URL = 'postgresql://gujcorr_db_owner:npg_EAbFWK4Jq8jl@ep-frosty-unit-a1pcjx8q-pooler.ap-southeast-1.aws.neon.tech/gujcorr_db?channel_binding=require&sslmode=require';
-
 export function getDb() {
-  const connStr = process.env.DATABASE_URL || DEFAULT_DATABASE_URL;
+  const connStr = process.env.DATABASE_URL;
   if (!connStr) return null;
   try {
     return neon(connStr);
   } catch (err) {
     console.warn('[DB] Failed initializing Neon client:', err);
+    return null;
+  }
+}
+
+export function getDirectDb() {
+  const connStr = process.env.DIRECT_URL || process.env.DATABASE_URL;
+  if (!connStr) return null;
+  try {
+    return neon(connStr);
+  } catch (err) {
+    console.warn('[DB] Failed initializing direct Neon client:', err);
     return null;
   }
 }
