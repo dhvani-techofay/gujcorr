@@ -10,6 +10,8 @@ interface SupportersSectionProps {
 }
 
 export default function SupportersSection({ onOpenSponsor }: SupportersSectionProps) {
+  const [failedLogos, setFailedLogos] = React.useState<Record<number, boolean>>({});
+
   return (
     <section id="supporters" className="py-20 bg-white border-b border-slate-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -36,13 +38,13 @@ export default function SupportersSection({ onOpenSponsor }: SupportersSectionPr
             >
               {/* Badge Emblem / Logo */}
               <div className="w-16 h-14 rounded-2xl bg-white border border-slate-200 flex items-center justify-center font-black text-xs text-slate-800 shadow-2xs group-hover:scale-105 group-hover:border-red-400 group-hover:text-red-600 transition-all mb-3 p-1.5 overflow-hidden">
-                {sup.logo ? (
+                {sup.logo && !failedLogos[idx] ? (
                   <img
                     src={sup.logo}
                     alt={sup.name}
                     className="max-h-full max-w-full object-contain"
-                    onError={(e) => {
-                      (e.currentTarget as HTMLElement).style.display = 'none';
+                    onError={() => {
+                      setFailedLogos((prev) => ({ ...prev, [idx]: true }));
                     }}
                   />
                 ) : (

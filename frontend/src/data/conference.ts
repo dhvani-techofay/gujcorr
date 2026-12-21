@@ -786,7 +786,7 @@ export const PAST_SUPPORTERS = [
   { name: "ARYA Industrial Solutions", tag: "ARYA", category: "Surface Protection & Coatings", logo: "/images/ampp/arya.png" },
   { name: "L&T Heavy Engineering", tag: "L&T HEAVY ENG", category: "Heavy Engineering & Pressure Equipment", logo: "/images/ampp/lt.png" },
   { name: "Mett-Bio", tag: "METT-BIO", category: "Testing & Certification Services", logo: "/images/ampp/mett-bio.png" },
-  { name: "Heeru Groups", tag: "HEERU", category: "Specialty Industrial Chemicals" },
+  { name: "Heeru Groups", tag: "HEERU", category: "Specialty Industrial Chemicals", logo: "/images/ampp/heeru.png" },
   { name: "Industrial NDT", tag: "INDUSTRIAL NDT", category: "Non-Destructive Testing Services", logo: "/images/ampp/industrial-ndt.png" },
   { name: "TechnoCrat Solutions", tag: "TECHNOCRAT", category: "Coating Systems & Inspection", logo: "/images/ampp/technocrat.png" },
   { name: "Amchem Products Pvt. Ltd.", tag: "AMCHEM", category: "Polyurethane Coatings & Linings", logo: "/images/ampp/amchem.png" },
