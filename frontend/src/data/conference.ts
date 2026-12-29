@@ -148,8 +148,8 @@ export const IMPORTANT_DATES: ImportantDateItem[] = [
   {
     id: 1,
     title: "Abstract Submission Due",
-    date: "28 October 2026",
-    rawDate: "2026-10-28",
+    date: "5 January 2027",
+    rawDate: "2027-01-05",
     category: "Call for Papers",
     description: "Upload 200–250 word structured abstract via the website portal.",
     notes: "Abstracts are uploaded via the website. The presenting author must register as a delegate for the paper to be included in the technical program."
@@ -157,29 +157,29 @@ export const IMPORTANT_DATES: ImportantDateItem[] = [
   {
     id: 2,
     title: "Full Text Paper Due",
-    date: "15 December 2026",
-    rawDate: "2026-12-15",
+    date: "15 January 2027",
+    rawDate: "2027-01-15",
     category: "Manuscript",
     description: "Complete full-length peer-reviewed technical paper manuscript submission.",
     notes: "Peer review feedback and formal acceptance notices issued upon technical review."
   },
   {
     id: 3,
-    title: "Presentation Submission / Upload Due",
-    date: "25 December 2026",
-    rawDate: "2026-12-25",
-    category: "Presentation",
-    description: "PowerPoint slide deck / poster presentation upload for accepted papers.",
-    notes: "Formats: PPTX / PDF for oral presentation sessions and poster display panels."
+    title: "Registration & Payment Deadline",
+    date: "15 January 2027",
+    rawDate: "2027-01-15",
+    category: "Registration",
+    description: "Mandatory delegate registration and fee payment for presenting authors and delegates.",
+    notes: "The presenting author must register as a delegate for the paper to be included in the technical program."
   },
   {
     id: 4,
-    title: "Registration Deadline for Authors",
-    date: "25 December 2026",
-    rawDate: "2026-12-25",
-    category: "Registration",
-    description: "Mandatory delegate registration for presenting authors to be in the program.",
-    notes: "The presenting author must register as a delegate for the paper to be included in the technical program."
+    title: "Presentation (PPT) Submission Due",
+    date: "20 January 2027",
+    rawDate: "2027-01-20",
+    category: "Presentation",
+    description: "PowerPoint slide deck / poster presentation upload for accepted papers.",
+    notes: "Formats: PPTX / PDF for oral presentation sessions and poster display panels."
   },
   {
     id: 5,

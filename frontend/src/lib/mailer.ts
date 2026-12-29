@@ -122,7 +122,7 @@ export function getWelcomeEmailHtml(data: {
 
         <p><strong>Next Steps:</strong></p>
         <ul>
-          <li><strong>Authors:</strong> Submit your 200–250 word research abstract across 14 symposia before 28th October 2026.</li>
+          <li><strong>Authors:</strong> Submit your 200–250 word research abstract across 14 symposia before 5th January 2027.</li>
           <li><strong>Delegates:</strong> Reserve your conference pass and download your Proforma GST Invoice.</li>
         </ul>
 
@@ -190,9 +190,10 @@ export function getPaperSubmissionEmailHtml(data: {
 
         <p><strong>Important Key Dates for Authors:</strong></p>
         <ul>
-          <li><strong>Peer Review Notification:</strong> 31st October 2026</li>
-          <li><strong>Full Camera-Ready Manuscript Due:</strong> 25th November 2026</li>
-          <li><strong>Delegate Pass Registration Deadline:</strong> 25th December 2026 (Required to confirm podium presentation slot)</li>
+          <li><strong>Abstract Submission Deadline:</strong> 5th January 2027</li>
+          <li><strong>Full Camera-Ready Manuscript Due:</strong> 15th January 2027</li>
+          <li><strong>Registration &amp; Payment Deadline:</strong> 15th January 2027 (Required to confirm podium presentation slot)</li>
+          <li><strong>Presentation (PPT) Submission Due:</strong> 20th January 2027</li>
         </ul>
 
         <div style="text-align: center;">
@@ -571,8 +572,8 @@ export function getAbstractAcceptedEmailHtml(data: {
         <p><strong>Critical Next Milestones for Authors:</strong></p>
         <ol style="padding-left: 20px; line-height: 1.8;">
           <li><strong>Download Official Acceptance Letter:</strong> Your formal signed Acceptance Letter is ready on your author portal.</li>
-          <li><strong>Submit Camera-Ready Full Paper:</strong> The deadline to upload your camera-ready full paper manuscript (.pdf or .docx) for publication in the official ISBN Conference Proceedings is <strong>15 December 2026</strong>.</li>
-          <li><strong>Author Delegate Registration:</strong> At least one author must register for the conference by <strong>25 December 2026</strong> to confirm your podium slot in the technical program.</li>
+          <li><strong>Submit Camera-Ready Full Paper:</strong> The deadline to upload your camera-ready full paper manuscript (.pdf or .docx) for publication in the official ISBN Conference Proceedings is <strong>15 January 2027</strong>.</li>
+          <li><strong>Author Delegate Registration:</strong> At least one author must register for the conference by <strong>15 January 2027</strong> to confirm your podium slot in the technical program.</li>
         </ol>
 
         <div style="text-align: center; margin-top: 24px;">
@@ -724,7 +725,7 @@ export function getFullPaperAcceptedEmailHtml(data: {
 
         <p><strong>Next Action Items:</strong></p>
         <ul style="padding-left: 20px; line-height: 1.8;">
-          <li><strong>Upload Oral Presentation Slide Deck:</strong> Please upload your 16:9 PowerPoint presentation file (.pptx or .pdf) by <strong>25 December 2026</strong> via your author portal.</li>
+          <li><strong>Upload Oral Presentation Slide Deck:</strong> Please upload your 16:9 PowerPoint presentation file (.pptx or .pdf) by <strong>20 January 2027</strong> via your author portal.</li>
           <li><strong>Delegate Registration:</strong> Ensure your author pass is confirmed so your paper is scheduled in the scientific sessions.</li>
         </ul>
 
@@ -802,7 +803,7 @@ export function getFullPaperRevisionEmailHtml(data: {
         <ol style="padding-left: 20px; line-height: 1.8;">
           <li>Implement the modifications requested above in your full paper document.</li>
           <li>Log in to your author portal at the link below.</li>
-          <li>Click <strong>"Replace / Re-upload Full Paper"</strong> to attach your updated PDF or DOCX file before <strong>15 December 2026</strong>.</li>
+          <li>Click <strong>"Replace / Re-upload Full Paper"</strong> to attach your updated PDF or DOCX file before <strong>15 January 2027</strong>.</li>
         </ol>
 
         <div style="text-align: center; margin-top: 22px;">

@@ -109,7 +109,7 @@ export default function AcceptanceLetterModal({ isOpen, onClose, paperData }: Ac
             </p>
 
             <p>
-              Your paper has been scheduled for inclusion in the official Conference Proceedings (ISBN registered). Please submit your final full paper and presentation slides through your author dashboard prior to <strong>15th December 2026</strong>.
+              Your paper has been scheduled for inclusion in the official Conference Proceedings (ISBN registered). Please submit your final full paper prior to <strong>15th January 2027</strong> and presentation slides prior to <strong>20th January 2027</strong> through your author dashboard.
             </p>
 
             <p>

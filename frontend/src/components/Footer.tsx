@@ -101,16 +101,16 @@ export default function Footer() {
                 Important Deadlines
               </h4>
               <p className="text-xs text-amber-400 font-bold">
-                Abstracts Due: 28 Oct 2026
+                Abstracts Due: 5 Jan 2027
               </p>
               <p className="text-xs text-slate-400">
-                Full Paper: 15 Dec 2026
+                Full Paper Due: 15 Jan 2027
               </p>
               <p className="text-xs text-slate-400">
-                Presentation Upload: 25 Dec 2026
+                Registration &amp; Payment: 15 Jan 2027
               </p>
               <p className="text-xs text-slate-400">
-                Author Reg. Deadline: 25 Dec 2026
+                PPT Submission Due: 20 Jan 2027
               </p>
               <p className="text-xs text-teal-400 font-semibold pt-1">
                 Conference: 18–20 Feb 2027

@@ -161,10 +161,10 @@ function createInitialStore(): StoreData {
       badgeText: 'GUJCORR 2027 • Vadodara, Gujarat'
     },
     deadlines: {
-      abstractSubmission: '28th October 2026',
-      fullPaperSubmission: '25th November 2026',
-      presentationSubmission: '15th December 2026',
-      authorRegistrationDeadline: '25th December 2026',
+      abstractSubmission: '5th January 2027',
+      fullPaperSubmission: '15th January 2027',
+      presentationSubmission: '20th January 2027',
+      authorRegistrationDeadline: '15th January 2027',
       conferenceDates: '18th – 20th February 2027'
     }
   };

@@ -127,8 +127,8 @@ export default function AdminPage() {
     tagline: 'Stronger Together: Uniting the Global Fight Against Corrosion',
     dates: '18th – 20th February 2027',
     venue: 'Vadodara, Gujarat, India',
-    abstractDeadline: '28th October 2026',
-    earlyBirdDeadline: '30th October 2026',
+    abstractDeadline: '5th January 2027',
+    earlyBirdDeadline: '15th January 2027',
     organizerEmail: 'iim.barodachapter@gmail.com',
     organizerPhone: '+91 9988881674'
   });
@@ -1323,7 +1323,7 @@ export default function AdminPage() {
                                           {p.fullPaperFileName || 'FullPaper.pdf'}
                                         </span>
                                       ) : (
-                                        <span className="text-slate-400 font-medium italic">Due 15 Dec</span>
+                                        <span className="text-slate-400 font-medium italic">Due 15 Jan</span>
                                       )}
                                     </div>
                                     {p.fullPaperFileData ? (
@@ -1374,7 +1374,7 @@ export default function AdminPage() {
                                           {p.presentationFileName || 'Slides.pptx'}
                                         </span>
                                       ) : (
-                                        <span className="text-slate-400 font-medium italic">Due 25 Dec</span>
+                                        <span className="text-slate-400 font-medium italic">Due 20 Jan</span>
                                       )}
                                     </div>
                                     {p.presentationFileData ? (
@@ -2529,7 +2529,7 @@ export default function AdminPage() {
                     <div className="text-2xl font-black text-slate-800">
                       {Math.max(0, papers.length - papersWithFullPaper.length)}
                     </div>
-                    <div className="text-[10px] text-slate-500 font-semibold">Due 15 Dec 2026</div>
+                    <div className="text-[10px] text-slate-500 font-semibold">Due 15 Jan 2027</div>
                   </div>
                 </div>
 
@@ -2621,7 +2621,7 @@ export default function AdminPage() {
                                         {p.fullPaperFileName || 'FullPaper.pdf'}
                                       </span>
                                     ) : (
-                                      <span className="text-amber-800 font-semibold italic text-[10px]">Due 15 Dec 2026</span>
+                                      <span className="text-amber-800 font-semibold italic text-[10px]">Due 15 Jan 2027</span>
                                     )}
                                   </div>
                                   <label className="text-[9px] font-bold text-slate-600 hover:text-slate-900 cursor-pointer underline shrink-0">
@@ -2671,7 +2671,7 @@ export default function AdminPage() {
                                         {p.presentationFileName || 'Slides.pptx'}
                                       </span>
                                     ) : (
-                                      <span className="text-slate-400 italic text-[10px]">Due 25 Dec</span>
+                                      <span className="text-slate-400 italic text-[10px]">Due 20 Jan</span>
                                     )}
                                   </div>
                                   <label className="text-[9px] font-bold text-slate-600 hover:text-slate-900 cursor-pointer underline shrink-0">
@@ -2998,7 +2998,7 @@ export default function AdminPage() {
                               </button>
                             </div>
                           ) : (
-                            <span className="text-[10px] text-amber-800 font-semibold italic">Not uploaded yet (Due 15 Dec)</span>
+                            <span className="text-[10px] text-amber-800 font-semibold italic">Not uploaded yet (Due 15 Jan)</span>
                           )}
                         </div>
 

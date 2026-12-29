@@ -582,7 +582,7 @@ export default function DashboardPage() {
                 <div className="space-y-1">
                   <h4 className="text-lg font-extrabold text-slate-900">No Research Papers Submitted Yet</h4>
                   <p className="text-xs sm:text-sm text-slate-500 max-w-sm mx-auto">
-                    Submit your abstract across any of the 14 technical sessions before 28 October 2026.
+                    Submit your abstract across any of the 14 technical sessions before 5 January 2027.
                   </p>
                 </div>
                 <Link
@@ -806,7 +806,7 @@ export default function DashboardPage() {
                               </span>
                             </div>
                             <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-white shadow-2xs border border-current/20">
-                              Full Paper Due: 15 Dec 2026
+                              Full Paper Due: 15 Jan 2027
                             </span>
                           </div>
 
@@ -826,7 +826,7 @@ export default function DashboardPage() {
                             {isFpRejected && 'Your full paper was not accepted for the ISBN conference proceedings volume. You may still present your abstract if approved.'}
                             {!isFpSubmitted && !isFpAccepted && !isFpUnderReview && !isFpRevision && !isFpRejected && (
                               <>
-                                <strong>Full Paper to be submitted:</strong> Please prepare your camera-ready full-length paper according to the conference author template and upload your file (.pdf or .docx) on or before <strong>15 December 2026</strong> for inclusion in the ISBN Proceedings.
+                                <strong>Full Paper to be submitted:</strong> Please prepare your camera-ready full-length paper according to the conference author template and upload your file (.pdf or .docx) on or before <strong>15 January 2027</strong> for inclusion in the ISBN Proceedings.
                               </>
                             )}
                           </p>
@@ -847,7 +847,7 @@ export default function DashboardPage() {
                               }`}
                             >
                               <Upload className="w-3.5 h-3.5" />
-                              <span>{hasFullPaperFile ? 'Replace / Re-upload Full Paper' : 'Upload Full Paper (Due 15 Dec)'}</span>
+                              <span>{hasFullPaperFile ? 'Replace / Re-upload Full Paper' : 'Upload Full Paper (Due 15 Jan)'}</span>
                             </button>
                           </div>
                         </div>
@@ -1049,7 +1049,7 @@ export default function DashboardPage() {
                                 ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200'
                                 : 'bg-teal-700 hover:bg-teal-800 text-white border-teal-700'
                             }`}
-                            title="Attach camera-ready full paper (.docx, .pdf) - Due 15 Dec 2026"
+                            title="Attach camera-ready full paper (.docx, .pdf) - Due 15 Jan 2027"
                           >
                             <Upload className="w-3.5 h-3.5" /> 
                             <span>{hasFullPaperFile ? 'Replace Full Paper' : 'Upload Full Paper'}</span>
@@ -1059,7 +1059,7 @@ export default function DashboardPage() {
                           <button
                             onClick={() => triggerPptUpload(paper.paperCode || paper.id)}
                             className="text-xs font-bold bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 px-3.5 py-2 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs active:scale-98"
-                            title="Attach oral slide deck (.pptx, .pdf) - Due 25 Dec 2026"
+                            title="Attach oral slide deck (.pptx, .pdf) - Due 20 Jan 2027"
                           >
                             <Upload className="w-3.5 h-3.5 text-teal-600" /> 
                             <span>{paper.presentationFileName ? 'Replace Oral PPT' : 'Upload Oral PPT'}</span>
