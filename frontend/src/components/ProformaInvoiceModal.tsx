@@ -32,7 +32,7 @@ interface ProformaInvoiceModalProps {
 }
 
 export default function ProformaInvoiceModal({ isOpen, onClose, initialData }: ProformaInvoiceModalProps) {
-  const [invoiceType, setInvoiceType] = useState<'PROFORMA INVOICE' | 'TAX INVOICE' | 'REGISTRATION RECEIPT'>('PROFORMA INVOICE');
+  const invoiceType = 'PROFORMA INVOICE' as const;
   const [companyName, setCompanyName] = useState(initialData?.companyName || '');
   const [contactName, setContactName] = useState(initialData?.contactName || '');
   const [address, setAddress] = useState('');
@@ -62,20 +62,9 @@ export default function ProformaInvoiceModal({ isOpen, onClose, initialData }: P
         {/* Modal Controls (Hidden in Print) */}
         <div className="flex items-center justify-between pb-4 border-b border-slate-200 print:hidden">
           <div className="flex items-center gap-2">
-            {(['PROFORMA INVOICE', 'TAX INVOICE', 'REGISTRATION RECEIPT'] as const).map(type => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => setInvoiceType(type)}
-                className={`text-xs font-bold px-3 py-1.5 rounded-xl transition-colors cursor-pointer ${
-                  invoiceType === type
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                }`}
-              >
-                {type}
-              </button>
-            ))}
+            <span className="text-xs font-bold px-3 py-1.5 rounded-xl bg-slate-900 text-white">
+              PROFORMA INVOICE (QUOTE)
+            </span>
           </div>
 
           <div className="flex items-center gap-2">

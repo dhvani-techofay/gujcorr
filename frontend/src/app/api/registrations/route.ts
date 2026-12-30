@@ -59,11 +59,49 @@ export async function POST(request: NextRequest) {
       t => t.name.toLowerCase() === (body.category || '').toLowerCase() || t.id === body.categoryId
     );
 
-    // Never trust client-submitted Confirmed / Paid / Approved status
+    const tierId = matchedTier?.id || '';
+    const cleanMembershipNumber = typeof body.membershipNumber === 'string' ? body.membershipNumber.trim() : '';
+    const rawStudentIdData = typeof body.studentIdFileData === 'string' ? body.studentIdFileData.trim() : '';
+    const rawStudentIdName = typeof body.studentIdFileName === 'string' ? body.studentIdFileName.trim() : '';
+
+    if (tierId === 'tier-member' && cleanMembershipNumber.length < 3) {
+      return NextResponse.json(
+        { success: false, message: 'A valid IIM / AMPP Membership Number (minimum 3 characters) is required for the Member tier.' },
+        { status: 400 }
+      );
+    }
+
+    let safeStudentIdData = '';
+    let safeStudentIdName = '';
+    if (tierId === 'tier-student') {
+      const validMime = /^data:(image\/(png|jpeg|jpg|webp)|application\/pdf);base64,/i.test(rawStudentIdData);
+      if (!rawStudentIdData || !validMime) {
+        return NextResponse.json(
+          { success: false, message: 'Please upload a valid Student ID card (PNG, JPG, WEBP, or PDF) to register under the Student tier.' },
+          { status: 400 }
+        );
+      }
+      if (rawStudentIdData.length > 7_500_000) {
+        return NextResponse.json(
+          { success: false, message: 'Student ID document exceeds the 5 MB size limit.' },
+          { status: 400 }
+        );
+      }
+      safeStudentIdData = rawStudentIdData;
+      safeStudentIdName = (rawStudentIdName || 'student-id-proof').slice(0, 140);
+    }
+
+    const isDiscountedTier = tierId === 'tier-member' || tierId === 'tier-student';
+
+    // Never trust client-submitted Confirmed / Paid / Approved status or discountVerificationStatus
     const sanitizedPayload = {
       ...body,
       category: matchedTier ? matchedTier.name : body.category,
       tierName: matchedTier ? matchedTier.name : body.tierName,
+      membershipNumber: cleanMembershipNumber,
+      studentIdFileName: safeStudentIdName,
+      studentIdFileData: safeStudentIdData,
+      discountVerificationStatus: isDiscountedTier ? 'Pending Verification' : 'Not Required',
       baseAmount: matchedTier ? matchedTier.basePrice : Number(body.baseAmount) || 0,
       gstAmount: matchedTier ? matchedTier.gstAmount : Number(body.gstAmount) || 0,
       totalAmount: matchedTier ? matchedTier.totalPrice : Number(body.totalAmount) || 0,

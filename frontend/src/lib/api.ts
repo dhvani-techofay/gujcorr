@@ -817,6 +817,24 @@ export const api = {
     }
   },
 
+  async verifyRegistrationDiscount(
+    ticketId: string,
+    decision: 'Approved' | 'Rejected' | 'Pending Verification',
+    remarks?: string
+  ): Promise<{ success: boolean; message?: string }> {
+    try {
+      const res = await fetch('/api/admin/registrations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'verify_discount', ticketId, decision, remarks }),
+        credentials: 'include'
+      });
+      return await res.json();
+    } catch (err: any) {
+      return { success: false, message: err.message };
+    }
+  },
+
   async updatePaperDecision(
     paperCode: string, 
     score?: number, 

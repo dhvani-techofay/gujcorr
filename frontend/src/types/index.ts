@@ -158,6 +158,12 @@ export interface DelegateRegistration {
   address: string;
   category: string;
   membershipNumber?: string;
+  studentIdFileName?: string;
+  studentIdFileData?: string;
+  discountVerificationStatus?: 'Not Required' | 'Pending Verification' | 'Approved' | 'Rejected' | string;
+  discountVerifiedBy?: string;
+  discountVerifiedAt?: string;
+  discountRemarks?: string;
   gstNumber?: string;
   baseAmount: number;
   gstAmount: number;

@@ -617,10 +617,28 @@ export function isRegistrationPaid(status?: string | null): boolean {
   return s.includes('confirmed') || s.includes('paid') || s.includes('approved');
 }
 
+let registrationsDiscountSchemaReady = false;
+
+async function ensureRegistrationsDiscountSchema(sql: any) {
+  if (registrationsDiscountSchemaReady) return;
+  try {
+    await sql`ALTER TABLE registrations ADD COLUMN IF NOT EXISTS student_id_file_name TEXT;`;
+    await sql`ALTER TABLE registrations ADD COLUMN IF NOT EXISTS student_id_file_data TEXT;`;
+    await sql`ALTER TABLE registrations ADD COLUMN IF NOT EXISTS discount_verification_status TEXT DEFAULT 'Not Required';`;
+    await sql`ALTER TABLE registrations ADD COLUMN IF NOT EXISTS discount_verified_by TEXT;`;
+    await sql`ALTER TABLE registrations ADD COLUMN IF NOT EXISTS discount_verified_at TEXT;`;
+    await sql`ALTER TABLE registrations ADD COLUMN IF NOT EXISTS discount_remarks TEXT;`;
+    registrationsDiscountSchemaReady = true;
+  } catch (err) {
+    console.warn('[DB] Error ensuring registrations discount schema:', err);
+  }
+}
+
 export async function dbGetRegistrations(filters?: { status?: string | null; search?: string | null }): Promise<any[]> {
   const sql = getDb();
   if (sql) {
     try {
+      await ensureRegistrationsDiscountSchema(sql);
       const rows = await sql`
         SELECT 
           id, 
@@ -639,6 +657,12 @@ export async function dbGetRegistrations(filters?: { status?: string | null; sea
           category, 
           tier_name as "tierName", 
           membership_number as "membershipNumber", 
+          student_id_file_name as "studentIdFileName",
+          student_id_file_data as "studentIdFileData",
+          discount_verification_status as "discountVerificationStatus",
+          discount_verified_by as "discountVerifiedBy",
+          discount_verified_at as "discountVerifiedAt",
+          discount_remarks as "discountRemarks",
           gst_number as "gstNumber", 
           base_amount as "baseAmount", 
           gst_amount as "gstAmount", 
@@ -731,6 +755,7 @@ export async function dbInsertRegistration(reg: any): Promise<any> {
 
   if (sql) {
     try {
+      await ensureRegistrationsDiscountSchema(sql);
       // Check if user with this email already has a registration pass (One ID, One Pass rule)
       if (cleanEmail) {
         const existing = await sql`
@@ -738,7 +763,9 @@ export async function dbInsertRegistration(reg: any): Promise<any> {
             id, 
             ticket_id as "ticketId", 
             status, 
-            qr_code_url as "qrCodeUrl"
+            qr_code_url as "qrCodeUrl",
+            category,
+            discount_verification_status as "discountVerificationStatus"
           FROM registrations
           WHERE LOWER(TRIM(email)) = ${cleanEmail}
           ORDER BY 
@@ -755,6 +782,13 @@ export async function dbInsertRegistration(reg: any): Promise<any> {
           const isNewPaid = isRegistrationPaid(reg.status);
           const isOldPaid = isRegistrationPaid(existing[0].status);
           const updatedStatus = isNewPaid ? (reg.status || 'Confirmed & Paid') : (isOldPaid ? existing[0].status : (reg.status || existing[0].status || 'Provisional / Unpaid (Pay Later)'));
+          const sameCategory = (existing[0].category || '').toLowerCase() === (reg.category || '').toLowerCase();
+          const updatedDiscountStatus =
+            reg.discountVerificationStatus === 'Not Required'
+              ? 'Not Required'
+              : sameCategory && existing[0].discountVerificationStatus === 'Approved' && !reg.forceDiscountReverify
+              ? 'Approved'
+              : reg.discountVerificationStatus || existing[0].discountVerificationStatus || 'Pending Verification';
 
           await sql`
             UPDATE registrations
@@ -772,6 +806,9 @@ export async function dbInsertRegistration(reg: any): Promise<any> {
               category = COALESCE(${reg.category || null}, category),
               tier_name = COALESCE(${reg.tierName || null}, tier_name),
               membership_number = COALESCE(${reg.membershipNumber || null}, membership_number),
+              student_id_file_name = COALESCE(${reg.studentIdFileName || null}, student_id_file_name),
+              student_id_file_data = COALESCE(${reg.studentIdFileData || null}, student_id_file_data),
+              discount_verification_status = ${updatedDiscountStatus},
               gst_number = COALESCE(${reg.gstNumber || null}, gst_number),
               base_amount = COALESCE(${reg.baseAmount ?? null}, base_amount),
               gst_amount = COALESCE(${reg.gstAmount ?? null}, gst_amount),
@@ -787,7 +824,8 @@ export async function dbInsertRegistration(reg: any): Promise<any> {
             id: canonicalId,
             ticketId: canonicalTicketId,
             qrCodeUrl,
-            status: updatedStatus
+            status: updatedStatus,
+            discountVerificationStatus: updatedDiscountStatus
           };
 
           try {
@@ -814,7 +852,8 @@ export async function dbInsertRegistration(reg: any): Promise<any> {
         INSERT INTO registrations (
           id, ticket_id, full_name, gender, designation, organization, department,
           email, mobile_number, country, state, city, address, category, tier_name,
-          membership_number, gst_number, base_amount, gst_amount, total_amount,
+          membership_number, student_id_file_name, student_id_file_data, discount_verification_status,
+          gst_number, base_amount, gst_amount, total_amount,
           payment_method, status, qr_code_url, registration_date
         ) VALUES (
           ${id},
@@ -833,6 +872,9 @@ export async function dbInsertRegistration(reg: any): Promise<any> {
           ${reg.category || ''},
           ${reg.tierName || ''},
           ${reg.membershipNumber || ''},
+          ${reg.studentIdFileName || ''},
+          ${reg.studentIdFileData || ''},
+          ${reg.discountVerificationStatus || 'Not Required'},
           ${reg.gstNumber || ''},
           ${reg.baseAmount || 0},
           ${reg.gstAmount || 0},
@@ -925,6 +967,45 @@ export async function dbUpdateRegistrationStatus(ticketId: string, status: strin
   const reg = store.registrations.find(r => r.ticketId === ticketId || r.id === ticketId);
   if (reg) {
     reg.status = status;
+    saveStore(store);
+  }
+  return true;
+}
+
+export async function dbVerifyRegistrationDiscount(params: {
+  ticketId: string;
+  decision: 'Approved' | 'Rejected' | 'Pending Verification';
+  verifiedBy: string;
+  remarks?: string;
+}): Promise<boolean> {
+  const sql = getDb();
+  const now = new Date().toISOString();
+
+  if (sql) {
+    try {
+      await ensureRegistrationsDiscountSchema(sql);
+      await sql`
+        UPDATE registrations
+        SET
+          discount_verification_status = ${params.decision},
+          discount_verified_by = ${params.verifiedBy},
+          discount_verified_at = ${now},
+          discount_remarks = ${params.remarks ?? null},
+          updated_at = ${now}
+        WHERE ticket_id = ${params.ticketId} OR id = ${params.ticketId};
+      `;
+    } catch (err) {
+      console.warn('[DB] Error updating registration discount verification in DB:', err);
+    }
+  }
+
+  const store = getStore();
+  const reg = store.registrations.find(r => r.ticketId === params.ticketId || r.id === params.ticketId);
+  if (reg) {
+    reg.discountVerificationStatus = params.decision;
+    reg.discountVerifiedBy = params.verifiedBy;
+    reg.discountVerifiedAt = now;
+    reg.discountRemarks = params.remarks ?? undefined;
     saveStore(store);
   }
   return true;

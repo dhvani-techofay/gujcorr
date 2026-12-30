@@ -372,7 +372,6 @@ export function getPaymentSuccessEmailHtml(data: {
 
         <div style="text-align: center; margin-top: 20px;">
           <a href="${baseUrl}/masterhome" class="cta">View &amp; Print QR Entry Badge &rarr;</a>
-          <a href="${baseUrl}/invoice" class="cta-outline">Download Tax Invoice</a>
         </div>
       </div>
       <div class="footer">

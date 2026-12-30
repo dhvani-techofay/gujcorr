@@ -773,12 +773,6 @@ export default function InteractiveFloorPlan() {
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-2 pt-2">
-                  <Link
-                    href="/invoice"
-                    className="w-full sm:w-auto text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white px-5 py-2.5 rounded-xl transition-colors"
-                  >
-                    Download Proforma Invoice &rarr;
-                  </Link>
                   <button
                     type="button"
                     onClick={() => setSelectedBooth(null)}

@@ -87,8 +87,30 @@ export default function DelegateRegistrationSection({ onSuccess, defaultTierId }
     agreedToTerms: true
   });
 
-  const [paymentProofFile, setPaymentProofFile] = useState<{ name: string; size: string } | null>(null);
-  const paymentProofInputRef = React.useRef<HTMLInputElement>(null);
+  const [studentIdFile, setStudentIdFile] = useState<{ name: string; size: string; dataUrl: string } | null>(null);
+  const studentIdInputRef = React.useRef<HTMLInputElement>(null);
+
+  const handleStudentIdChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Student ID file size must be 5 MB or less.');
+      e.target.value = '';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (dataUrl) {
+        setStudentIdFile({
+          name: file.name,
+          size: `${(file.size / 1024).toFixed(1)} KB`,
+          dataUrl
+        });
+      }
+    };
+    reader.readAsDataURL(file);
+  };
 
   // Sync auth user profile
   React.useEffect(() => {
@@ -134,8 +156,16 @@ export default function DelegateRegistrationSection({ onSuccess, defaultTierId }
       alert('Please accept the conference terms and conditions to proceed.');
       return;
     }
-    if (!user && (!form.password || form.password.length < 4)) {
-      alert('Please create an account password (minimum 4 characters) to access the authenticated payment portal.');
+    if (!user && (!form.password || form.password.length < 8)) {
+      alert('Please create an account password (minimum 8 characters) to access the authenticated payment portal.');
+      return;
+    }
+    if (selectedTierId === 'tier-member' && form.membershipNumber.trim().length < 3) {
+      alert('Please enter your valid IIM or AMPP Membership Number to claim the Member discount.');
+      return;
+    }
+    if (selectedTierId === 'tier-student' && !studentIdFile?.dataUrl) {
+      alert('Please upload your valid Student ID card / bonafide certificate to claim the Student discount.');
       return;
     }
 
@@ -162,7 +192,9 @@ export default function DelegateRegistrationSection({ onSuccess, defaultTierId }
         city: form.city,
         address: form.address || `${form.city}, ${form.state}`,
         category: selectedTier.name,
-        membershipNumber: form.membershipNumber,
+        membershipNumber: form.membershipNumber.trim(),
+        studentIdFileName: studentIdFile?.name || '',
+        studentIdFileData: studentIdFile?.dataUrl || '',
         baseAmount: selectedTier.basePrice,
         gstAmount: selectedTier.gstAmount,
         totalAmount: selectedTier.totalPrice,
@@ -372,7 +404,18 @@ export default function DelegateRegistrationSection({ onSuccess, defaultTierId }
                     return (
                       <div
                         key={tier.id}
-                        onClick={() => setSelectedTierId(tier.id)}
+                        onClick={() => {
+                          setSelectedTierId(tier.id);
+                          setForm(prev => ({
+                            ...prev,
+                            membershipType:
+                              tier.id === 'tier-member'
+                                ? 'AMPP / IIM Member'
+                                : tier.id === 'tier-student'
+                                ? 'Student'
+                                : 'Non-Member'
+                          }));
+                        }}
                         className={`p-4 rounded-2xl border-2 transition-all cursor-pointer relative ${
                           isSelected
                             ? 'border-red-600 bg-red-50/40 shadow-xs'
@@ -534,13 +577,13 @@ export default function DelegateRegistrationSection({ onSuccess, defaultTierId }
                   {!user && (
                     <div>
                       <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                        Create Account Password * (Required to access Payment Portal)
+                        Create Account Password * (Minimum 8 characters)
                       </label>
                       <input
                         type="password"
                         required
-                        minLength={4}
-                        placeholder="Minimum 4 characters"
+                        minLength={8}
+                        placeholder="Minimum 8 characters"
                         value={form.password}
                         onChange={(e) => setForm({ ...form, password: e.target.value })}
                         className="w-full py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm text-slate-900"
@@ -548,6 +591,91 @@ export default function DelegateRegistrationSection({ onSuccess, defaultTierId }
                     </div>
                   )}
                 </div>
+
+                {/* Discount Eligibility Proof (Member ID / Student ID Upload) */}
+                {(selectedTierId === 'tier-member' || selectedTierId === 'tier-student') && (
+                  <div className="p-4 sm:p-5 bg-amber-50/70 border-2 border-amber-300 rounded-2xl space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-900 bg-amber-200/70 px-2 py-0.5 rounded">
+                          Mandatory Discount Proof
+                        </span>
+                        <h4 className="font-extrabold text-slate-900 text-xs sm:text-sm mt-1">
+                          {selectedTierId === 'tier-member'
+                            ? 'IIM / AMPP Membership Verification'
+                            : 'Full-Time Student ID Verification'}
+                        </h4>
+                      </div>
+                      <span className="text-[10px] font-bold text-amber-800 bg-white border border-amber-200 px-2 py-1 rounded-lg shrink-0">
+                        Admin Verified
+                      </span>
+                    </div>
+
+                    {selectedTierId === 'tier-member' ? (
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-800 mb-1">
+                          IIM / AMPP Membership Number *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. AMPP-123456 or IIM-LM-4521"
+                          value={form.membershipNumber}
+                          onChange={(e) => setForm({ ...form, membershipNumber: e.target.value })}
+                          className="w-full py-2.5 px-3 bg-white border border-amber-300 rounded-xl text-xs sm:text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                        />
+                        <p className="text-[11px] text-amber-900 mt-1.5">
+                          An administrator will verify your membership number before approving the ₹4,720 discounted pass.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        <label className="block text-[11px] font-bold text-slate-800">
+                          Upload Valid Student ID Card / Bonafide Certificate * (PDF, PNG, JPG — Max 5 MB)
+                        </label>
+                        <input
+                          ref={studentIdInputRef}
+                          type="file"
+                          accept=".pdf,.png,.jpg,.jpeg,.webp"
+                          onChange={handleStudentIdChange}
+                          className="hidden"
+                        />
+                        <div className="flex flex-wrap items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => studentIdInputRef.current?.click()}
+                            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl cursor-pointer transition-colors"
+                          >
+                            {studentIdFile ? 'Change Student ID File' : 'Upload Student ID Card *'}
+                          </button>
+                          {studentIdFile ? (
+                            <div className="flex items-center gap-2 text-xs bg-white px-3 py-1.5 rounded-xl border border-emerald-300 text-emerald-800 font-bold">
+                              <FileCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                              <span className="truncate max-w-[200px]">{studentIdFile.name} ({studentIdFile.size})</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setStudentIdFile(null);
+                                  if (studentIdInputRef.current) studentIdInputRef.current.value = '';
+                                }}
+                                className="text-red-600 hover:underline text-[11px] ml-1 cursor-pointer"
+                              >
+                                Remove
+                              </button>
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-amber-900 font-medium">
+                              No file chosen yet (required for ₹1,770 student rate)
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-amber-900">
+                          An administrator will review your Student ID card before approving the discounted pass.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* 3. Professional Organization */}
                 <div className="space-y-3 pt-2">

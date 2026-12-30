@@ -193,7 +193,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       // 3. For public attendees/authors (Delegate, Author, Exhibitor) not yet in DB, migrate/create server session cleanly
-      if (typeof window !== 'undefined' && password && password.length >= 4) {
+      if (typeof window !== 'undefined' && password && password.length >= 8) {
         const storedUsersRaw = localStorage.getItem('gujcorr_registered_users');
         const registeredUsers: UserProfile[] = storedUsersRaw ? JSON.parse(storedUsersRaw) : [];
         let matched = registeredUsers.find(u => u.email.toLowerCase() === email.trim().toLowerCase());
@@ -302,8 +302,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       passTier: userData.passTier || 'Registered Account'
     };
 
+    if (userData.password !== undefined && userData.password.length < 8) {
+      setIsLoading(false);
+      return { success: false, message: 'Password must be at least 8 characters.' };
+    }
+
     // Persist in server DB & establish HTTP-only session cookie when password is provided
-    if (userData.password && userData.password.length >= 4) {
+    if (userData.password && userData.password.length >= 8) {
       try {
         const regRes = await fetch('/api/auth/register', {
           method: 'POST',

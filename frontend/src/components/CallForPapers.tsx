@@ -141,8 +141,8 @@ export default function CallForPapers({ preselectedSymposiumId }: CallForPapersP
       setIsAuthSubmitting(false);
       return;
     }
-    if (!authPassword || authPassword.length < 4) {
-      setAuthError('Password must be at least 4 characters.');
+    if (!authPassword || authPassword.length < 8) {
+      setAuthError('Password must be at least 8 characters.');
       setIsAuthSubmitting(false);
       return;
     }
@@ -694,8 +694,8 @@ export default function CallForPapers({ preselectedSymposiumId }: CallForPapersP
                     <input
                       type="password"
                       required
-                      minLength={4}
-                      placeholder="Create account password (min 4 chars)"
+                      minLength={8}
+                      placeholder="Create account password (min 8 chars)"
                       value={authPassword}
                       onChange={e => setAuthPassword(e.target.value)}
                       className="w-full text-xs pl-10 pr-3 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-red-500"

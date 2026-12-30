@@ -80,6 +80,15 @@ export default function AdminPage() {
   const [paymentDecisionInput, setPaymentDecisionInput] = useState<'Approved' | 'Rejected' | 'Pending Verification' | 'Not Paid'>('Approved');
   const [paymentRemarksInput, setPaymentRemarksInput] = useState('');
   const [screenshotModalPayment, setScreenshotModalPayment] = useState<PaymentRecord | null>(null);
+  const [studentIdModalReg, setStudentIdModalReg] = useState<{
+    ticketId: string;
+    fullName: string;
+    email: string;
+    category?: string;
+    studentIdFileName?: string;
+    studentIdFileData?: string;
+    discountVerificationStatus?: string;
+  } | null>(null);
   const [papers, setPapers] = useState<PaperSubmission[]>([]);
   const [booths, setBooths] = useState<any[]>([]);
   const [inquiries, setInquiries] = useState<any[]>([]);
@@ -275,6 +284,34 @@ export default function AdminPage() {
       }
     } catch (err) {
       alert('Error updating delegate status.');
+    }
+  };
+
+  // Admin verification of Membership Number / Student ID discount proof
+  const handleVerifyDiscount = async (
+    ticketId: string,
+    fullName: string,
+    decision: 'Approved' | 'Rejected' | 'Pending Verification'
+  ) => {
+    const remarks =
+      decision === 'Rejected'
+        ? window.prompt(`Enter rejection reason for ${fullName}'s discount proof (optional):`) ?? undefined
+        : undefined;
+    if (decision === 'Approved' && !window.confirm(`Approve Member / Student discount eligibility for ${fullName} (#${ticketId})?`)) {
+      return;
+    }
+
+    try {
+      const res = await api.verifyRegistrationDiscount(ticketId, decision, remarks);
+      if (res.success) {
+        showToast(res.message || `Discount eligibility updated to "${decision}".`);
+        setStudentIdModalReg(null);
+        loadAllAdminData();
+      } else {
+        alert(res.message || 'Failed updating discount verification.');
+      }
+    } catch {
+      alert('Error updating discount verification.');
     }
   };
 
@@ -763,7 +800,7 @@ export default function AdminPage() {
 
   // CSV Exports
   const exportDelegatesCsv = () => {
-    const headers = ['Ticket ID', 'Full Name', 'Email', 'Mobile', 'Organization', 'Designation', 'Category', 'Total Amount', 'Status', 'Date'];
+    const headers = ['Ticket ID', 'Full Name', 'Email', 'Mobile', 'Organization', 'Designation', 'Category', 'Membership Number', 'Discount Proof Status', 'Total Amount', 'Status', 'Date'];
     const rows = registrations.map(r => [
       r.ticketId || r.id,
       `"${r.fullName}"`,
@@ -772,6 +809,8 @@ export default function AdminPage() {
       `"${r.organization}"`,
       `"${r.designation}"`,
       r.category,
+      `"${r.membershipNumber || ''}"`,
+      r.discountVerificationStatus || 'Not Required',
       r.totalAmount || 4720,
       r.status,
       r.registrationDate?.split('T')[0] || ''
@@ -1582,7 +1621,59 @@ export default function AdminPage() {
                                 <div className="text-[11px] text-slate-600 truncate">{reg.email}</div>
                                 <div className="text-[10px] text-slate-400 font-medium">{reg.organization}</div>
                               </td>
-                              <td className="py-3 px-4 font-medium text-slate-700">{reg.category}</td>
+                              <td className="py-3 px-4">
+                                <div className="font-medium text-slate-700">{reg.category}</div>
+                                {((reg.category || '').toLowerCase().includes('member') && !(reg.category || '').toLowerCase().includes('non-')) && (
+                                  <div className="mt-1 space-y-1">
+                                    <div className="text-[10px] font-mono font-bold text-slate-700">
+                                      ID: {reg.membershipNumber || 'Missing'}
+                                    </div>
+                                    <span className={`inline-block px-2 py-0.5 rounded text-[9px] font-extrabold ${
+                                      reg.discountVerificationStatus === 'Approved'
+                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                        : reg.discountVerificationStatus === 'Rejected'
+                                        ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                        : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                    }`}>
+                                      Discount: {reg.discountVerificationStatus || 'Pending Verification'}
+                                    </span>
+                                  </div>
+                                )}
+                                {(reg.category || '').toLowerCase().includes('student') && (
+                                  <div className="mt-1 space-y-1">
+                                    {reg.studentIdFileData ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setStudentIdModalReg({
+                                            ticketId: reg.ticketId || reg.id,
+                                            fullName: reg.fullName,
+                                            email: reg.email,
+                                            category: reg.category,
+                                            studentIdFileName: reg.studentIdFileName,
+                                            studentIdFileData: reg.studentIdFileData,
+                                            discountVerificationStatus: reg.discountVerificationStatus
+                                          })
+                                        }
+                                        className="px-2 py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[9px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                      >
+                                        <Eye className="w-2.5 h-2.5" /> View Student ID
+                                      </button>
+                                    ) : (
+                                      <div className="text-[10px] text-rose-600 font-semibold">No Student ID uploaded</div>
+                                    )}
+                                    <span className={`block w-fit px-2 py-0.5 rounded text-[9px] font-extrabold ${
+                                      reg.discountVerificationStatus === 'Approved'
+                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                        : reg.discountVerificationStatus === 'Rejected'
+                                        ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                        : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                    }`}>
+                                      Discount: {reg.discountVerificationStatus || 'Pending Verification'}
+                                    </span>
+                                  </div>
+                                )}
+                              </td>
                               <td className="py-3 px-4 font-extrabold text-slate-900">₹{(reg.totalAmount || 4720).toLocaleString('en-IN')}</td>
                               <td className="py-3 px-4">
                                 <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold ${
@@ -1593,6 +1684,26 @@ export default function AdminPage() {
                               </td>
                               <td className="py-3 px-4 text-right">
                                 <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                                  {(((reg.category || '').toLowerCase().includes('member') && !(reg.category || '').toLowerCase().includes('non-')) ||
+                                    (reg.category || '').toLowerCase().includes('student')) &&
+                                    reg.discountVerificationStatus !== 'Approved' && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleVerifyDiscount(reg.ticketId || reg.id, reg.fullName, 'Approved')}
+                                          className="px-2 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-[10px] font-bold cursor-pointer shadow-2xs"
+                                        >
+                                          Approve Proof
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleVerifyDiscount(reg.ticketId || reg.id, reg.fullName, 'Rejected')}
+                                          className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[10px] font-bold cursor-pointer"
+                                        >
+                                          Reject Proof
+                                        </button>
+                                      </>
+                                    )}
                                   {!isPaid ? (
                                     <button
                                       onClick={() => handleUpdateDelegateStatus(reg.ticketId || reg.id, 'Confirmed')}
@@ -1817,6 +1928,52 @@ export default function AdminPage() {
                               <td className="py-3 px-4">
                                 <div className="font-semibold text-slate-800">{pay.categoryName}</div>
                                 <div className="font-black text-slate-900 font-mono">₹{Number(pay.amountPaid || 0).toLocaleString('en-IN')}</div>
+                                {((pay.categoryName || '').toLowerCase().includes('member') && !(pay.categoryName || '').toLowerCase().includes('non-')) && (
+                                  <div className="mt-1 space-y-0.5">
+                                    <div className="text-[10px] font-mono text-slate-700">
+                                      Member ID: <strong>{(pay as any).membershipNumber || 'Missing'}</strong>
+                                    </div>
+                                    <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                      (pay as any).discountVerificationStatus === 'Approved'
+                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                        : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                    }`}>
+                                      Proof: {(pay as any).discountVerificationStatus || 'Pending Verification'}
+                                    </span>
+                                  </div>
+                                )}
+                                {(pay.categoryName || '').toLowerCase().includes('student') && (
+                                  <div className="mt-1 space-y-0.5">
+                                    {(pay as any).studentIdFileData ? (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setStudentIdModalReg({
+                                            ticketId: (pay as any).linkedTicketId || pay.ticketId || pay.id,
+                                            fullName: pay.fullName,
+                                            email: pay.email,
+                                            category: pay.categoryName,
+                                            studentIdFileName: (pay as any).studentIdFileName,
+                                            studentIdFileData: (pay as any).studentIdFileData,
+                                            discountVerificationStatus: (pay as any).discountVerificationStatus
+                                          })
+                                        }
+                                        className="px-2 py-0.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded text-[9px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                      >
+                                        <Eye className="w-2.5 h-2.5" /> View Student ID
+                                      </button>
+                                    ) : (
+                                      <div className="text-[10px] text-rose-600 font-semibold">Student ID missing</div>
+                                    )}
+                                    <span className={`block w-fit px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                                      (pay as any).discountVerificationStatus === 'Approved'
+                                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                        : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                    }`}>
+                                      Proof: {(pay as any).discountVerificationStatus || 'Pending Verification'}
+                                    </span>
+                                  </div>
+                                )}
                               </td>
                               <td className="py-3 px-4">
                                 <div className="font-mono font-bold text-slate-900">{pay.transactionId}</div>
@@ -1859,6 +2016,18 @@ export default function AdminPage() {
                               </td>
                               <td className="py-3 px-4 text-right">
                                 <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                                  {(pay as any).linkedTicketId &&
+                                    (((pay.categoryName || '').toLowerCase().includes('member') && !(pay.categoryName || '').toLowerCase().includes('non-')) ||
+                                      (pay.categoryName || '').toLowerCase().includes('student')) &&
+                                    (pay as any).discountVerificationStatus !== 'Approved' && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleVerifyDiscount((pay as any).linkedTicketId, pay.fullName, 'Approved')}
+                                        className="px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-[10px] font-bold cursor-pointer"
+                                      >
+                                        Approve Proof
+                                      </button>
+                                    )}
                                   {!isApproved && (
                                     <button
                                       type="button"
@@ -1953,6 +2122,67 @@ export default function AdminPage() {
                         <button
                           type="button"
                           onClick={() => setScreenshotModalPayment(null)}
+                          className="px-4 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
+                        >
+                          Close
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Student ID Document Viewer Modal */}
+                {studentIdModalReg && (
+                  <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div className="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+                      <div className="flex items-center justify-between border-b pb-3">
+                        <div>
+                          <h4 className="font-extrabold text-slate-900 text-sm">
+                            Student ID Verification — {studentIdModalReg.fullName}
+                          </h4>
+                          <p className="text-[11px] text-slate-500">
+                            Pass ID: <span className="font-mono font-bold">{studentIdModalReg.ticketId}</span> &bull; {studentIdModalReg.studentIdFileName || 'Student ID'}
+                          </p>
+                        </div>
+                        <button onClick={() => setStudentIdModalReg(null)} className="p-1.5 rounded-full hover:bg-slate-100 cursor-pointer">
+                          <X className="w-5 h-5 text-slate-500" />
+                        </button>
+                      </div>
+
+                      <div className="bg-slate-100 rounded-2xl p-4 text-center">
+                        {studentIdModalReg.studentIdFileData?.startsWith('data:application/pdf') ? (
+                          <iframe
+                            src={studentIdModalReg.studentIdFileData}
+                            className="w-full h-96 rounded-xl border"
+                            title="Student ID Document"
+                          />
+                        ) : (
+                          <img
+                            src={studentIdModalReg.studentIdFileData}
+                            alt="Student ID Card"
+                            className="max-h-[60vh] mx-auto rounded-xl object-contain"
+                          />
+                        )}
+                      </div>
+
+                      <div className="flex justify-end gap-2 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => handleVerifyDiscount(studentIdModalReg.ticketId, studentIdModalReg.fullName, 'Approved')}
+                          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl cursor-pointer"
+                        >
+                          Approve Student Discount
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleVerifyDiscount(studentIdModalReg.ticketId, studentIdModalReg.fullName, 'Rejected')}
+                          className="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl cursor-pointer"
+                        >
+                          Reject Discount
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setStudentIdModalReg(null)}
                           className="px-4 py-2 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl cursor-pointer"
                         >
                           Close
@@ -2100,7 +2330,57 @@ export default function AdminPage() {
                               <div className="text-[11px] text-slate-400">{reg.email}</div>
                             </td>
                             <td className="py-3 px-4 font-medium">{reg.organization}</td>
-                            <td className="py-3 px-4 font-medium">{reg.category}</td>
+                            <td className="py-3 px-4 font-medium">
+                              <div>{reg.category}</div>
+                              {((reg.category || '').toLowerCase().includes('member') && !(reg.category || '').toLowerCase().includes('non-')) && (
+                                <div className="mt-1 space-y-0.5">
+                                  <div className="text-[10px] font-mono text-slate-700">ID: {reg.membershipNumber || 'Missing'}</div>
+                                  <span className={`inline-block px-1.5 py-0.5 rounded text-[9px] font-extrabold ${
+                                    reg.discountVerificationStatus === 'Approved'
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                      : reg.discountVerificationStatus === 'Rejected'
+                                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                      : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                  }`}>
+                                    {reg.discountVerificationStatus || 'Pending Verification'}
+                                  </span>
+                                </div>
+                              )}
+                              {(reg.category || '').toLowerCase().includes('student') && (
+                                <div className="mt-1 space-y-0.5">
+                                  {reg.studentIdFileData ? (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setStudentIdModalReg({
+                                          ticketId: reg.ticketId || reg.id,
+                                          fullName: reg.fullName,
+                                          email: reg.email,
+                                          category: reg.category,
+                                          studentIdFileName: reg.studentIdFileName,
+                                          studentIdFileData: reg.studentIdFileData,
+                                          discountVerificationStatus: reg.discountVerificationStatus
+                                        })
+                                      }
+                                      className="px-2 py-0.5 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded text-[9px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                    >
+                                      <Eye className="w-2.5 h-2.5" /> View Student ID
+                                    </button>
+                                  ) : (
+                                    <div className="text-[10px] text-rose-600 font-semibold">Missing Student ID</div>
+                                  )}
+                                  <span className={`block w-fit px-1.5 py-0.5 rounded text-[9px] font-extrabold ${
+                                    reg.discountVerificationStatus === 'Approved'
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                      : reg.discountVerificationStatus === 'Rejected'
+                                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                      : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                  }`}>
+                                    {reg.discountVerificationStatus || 'Pending Verification'}
+                                  </span>
+                                </div>
+                              )}
+                            </td>
                             <td className="py-3 px-4 font-bold text-slate-900">₹{(reg.totalAmount || 4720).toLocaleString('en-IN')}</td>
                             <td className="py-3 px-4">
                               <span className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold ${
@@ -2111,6 +2391,26 @@ export default function AdminPage() {
                             </td>
                             <td className="py-3 px-4 text-right">
                               <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                                {(((reg.category || '').toLowerCase().includes('member') && !(reg.category || '').toLowerCase().includes('non-')) ||
+                                  (reg.category || '').toLowerCase().includes('student')) &&
+                                  reg.discountVerificationStatus !== 'Approved' && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleVerifyDiscount(reg.ticketId || reg.id, reg.fullName, 'Approved')}
+                                        className="px-2 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-[10px] font-bold cursor-pointer shadow-2xs"
+                                      >
+                                        Approve Proof
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleVerifyDiscount(reg.ticketId || reg.id, reg.fullName, 'Rejected')}
+                                        className="px-2 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[10px] font-bold cursor-pointer"
+                                      >
+                                        Reject Proof
+                                      </button>
+                                    </>
+                                  )}
                                 {!isPaid ? (
                                   <button
                                     onClick={() => handleUpdateDelegateStatus(reg.ticketId || reg.id, 'Confirmed')}

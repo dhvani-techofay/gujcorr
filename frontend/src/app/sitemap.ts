@@ -22,7 +22,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     '/gallery',
     '/exhibition',
     '/awards',
-    '/invoice',
     '/faq',
   ];
 

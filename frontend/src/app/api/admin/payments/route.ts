@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionFromRequest, hasCapability } from '@/lib/server/auth';
 import {
   dbGetPayments,
+  dbGetRegistrations,
   dbVerifyPaymentDecision,
   dbUpsertPaymentSubmission,
   dbAppendAuditLog
@@ -39,8 +40,29 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get('status');
     const search = searchParams.get('search');
 
-    const payments = await dbGetPayments({ status, search });
+    const [payments, allRegs] = await Promise.all([
+      dbGetPayments({ status, search }),
+      dbGetRegistrations()
+    ]);
     const allPayments = status || search ? await dbGetPayments() : payments;
+
+    const regByEmail = new Map<string, any>();
+    for (const r of allRegs) {
+      const k = (r.email || '').trim().toLowerCase();
+      if (k && !regByEmail.has(k)) regByEmail.set(k, r);
+    }
+
+    const enrichedPayments = payments.map((p: any) => {
+      const reg = regByEmail.get((p.email || '').trim().toLowerCase());
+      return {
+        ...p,
+        linkedTicketId: reg?.ticketId || reg?.id || p.ticketId || '',
+        membershipNumber: reg?.membershipNumber || '',
+        studentIdFileName: reg?.studentIdFileName || '',
+        studentIdFileData: reg?.studentIdFileData || '',
+        discountVerificationStatus: reg?.discountVerificationStatus || 'Not Required'
+      };
+    });
 
     const summary = {
       total: allPayments.length,
@@ -56,7 +78,7 @@ export async function GET(request: NextRequest) {
     };
 
     return NextResponse.json(
-      { success: true, data: payments, summary },
+      { success: true, data: enrichedPayments, summary },
       {
         headers: {
           'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
@@ -161,6 +183,29 @@ export async function POST(request: NextRequest) {
         { success: false, message: 'paymentId and valid decision (Approved, Rejected, Pending Verification, Not Paid) are required.' },
         { status: 400 }
       );
+    }
+
+    if (decision === 'Approved') {
+      const allPaymentsList = await dbGetPayments();
+      const targetPay = allPaymentsList.find((p: any) => p.id === paymentId);
+      if (targetPay) {
+        const regs = await dbGetRegistrations();
+        const linkedReg = regs.find((r: any) =>
+          (targetPay.ticketId && r.ticketId === targetPay.ticketId) ||
+          (r.email || '').trim().toLowerCase() === (targetPay.email || '').trim().toLowerCase()
+        );
+        const catLower = (targetPay.categoryName || linkedReg?.category || '').toLowerCase();
+        const isDiscounted = (catLower.includes('member') && !catLower.includes('non-')) || catLower.includes('student');
+        if (isDiscounted && linkedReg && linkedReg.discountVerificationStatus !== 'Approved') {
+          return NextResponse.json(
+            {
+              success: false,
+              message: `Cannot approve discounted payment yet: Membership Number / Student ID is currently "${linkedReg.discountVerificationStatus || 'Pending Verification'}". Please verify and approve the discount proof in the Delegates or Payments tab first.`
+            },
+            { status: 400 }
+          );
+        }
+      }
     }
 
     const result = await dbVerifyPaymentDecision({

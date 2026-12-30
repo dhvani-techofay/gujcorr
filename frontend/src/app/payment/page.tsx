@@ -401,13 +401,6 @@ function PaymentPortalContent() {
               <span>View QR Entry Badge</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </Link>
-            <Link
-              href="/invoice"
-              className="bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold text-xs px-4 py-3 rounded-xl flex items-center gap-1.5"
-            >
-              <FileText className="w-3.5 h-3.5" />
-              <span>Tax Receipt</span>
-            </Link>
           </div>
         </div>
       )}

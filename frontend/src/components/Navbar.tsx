@@ -124,11 +124,11 @@ export default function Navbar() {
             
             {/* Brand Logo Container */}
             <Link href="/" className="flex items-center gap-2 sm:gap-3 shrink-0 group">
-              <div className="h-9 sm:h-11 max-w-[140px] sm:max-w-[190px] flex items-center justify-center p-1 bg-white rounded-xl border border-slate-200 shadow-2xs group-hover:border-red-400 transition-colors shrink-0 overflow-hidden">
+              <div className="h-9 sm:h-11 px-2.5 py-1.5 flex items-center justify-center bg-white rounded-xl border border-slate-200 shadow-2xs group-hover:border-red-400 transition-colors shrink-0 overflow-hidden">
                 <img
-                  src="/images/ampp/Logo.png"
-                  alt="AMPP Gujarat"
-                  className="h-full w-auto max-w-full object-contain"
+                  src="/images/gujcorr-logo.png"
+                  alt="GUJCORR"
+                  className="h-5 sm:h-7 w-auto max-w-full object-contain"
                 />
               </div>
 
@@ -263,14 +263,6 @@ export default function Navbar() {
                           <Shield className="w-3.5 h-3.5 text-red-600" /> Admin Console
                         </Link>
                       )}
-
-                      <Link
-                        href="/invoice"
-                        onClick={() => setUserDropdownOpen(false)}
-                        className="flex items-center gap-2 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 hover:text-red-600 rounded-xl"
-                      >
-                        <FileText className="w-3.5 h-3.5 text-slate-400" /> Proforma Invoices
-                      </Link>
 
                       <button
                         type="button"

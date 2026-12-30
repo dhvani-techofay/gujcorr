@@ -54,6 +54,10 @@ function RegisterContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formData.password || formData.password.length < 8) {
+      alert('Password must be at least 8 characters.');
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -258,7 +262,8 @@ function RegisterContent() {
                     <input
                       type="password"
                       required
-                      placeholder="••••••••"
+                      minLength={8}
+                      placeholder="Minimum 8 characters"
                       value={formData.password}
                       onChange={e => setFormData({ ...formData, password: e.target.value })}
                       className="w-full text-xs sm:text-sm p-3 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-red-500 focus:outline-none"
