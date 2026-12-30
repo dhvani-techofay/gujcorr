@@ -31,8 +31,10 @@ export const CONFERENCE_INFO = {
   endDate: "2027-02-20T18:00:00+05:30",
   venueCity: "Vadodara, Gujarat",
   venueCountry: "India",
-  venue: "Vadodara, Gujarat, India",
-  venueAddress: "Vadodara, Gujarat, India",
+  venueName: "Sir M. Visvesvaraya Auditorium",
+  venue: "Sir M. Visvesvaraya Auditorium",
+  venueAddress: "Sir M. Visvesvaraya Auditorium, Faculty of Tech. & Engg. Kalabhavan, The M. S. University of Baroda, Vadodara, Gujarat, India",
+  venueMapUrl: "https://maps.app.goo.gl/ff6rV4GJppx2XCXa8",
   siteUrl: "https://www.gujcorr.org",
   domain: "www.gujcorr.org",
   

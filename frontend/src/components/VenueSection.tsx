@@ -33,8 +33,8 @@ export default function VenueSection() {
                   <MapPin className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-slate-900 text-lg">Vadodara, Gujarat, India</h3>
-                  <p className="text-xs text-slate-500">18th – 20th February 2027</p>
+                  <h3 className="font-extrabold text-slate-900 text-lg">{CONFERENCE_INFO.venueName}</h3>
+                  <p className="text-xs text-slate-500">Faculty of Tech. &amp; Engg. Kalabhavan, The M. S. University of Baroda &bull; 18th – 20th February 2027</p>
                 </div>
               </div>
 
@@ -104,10 +104,12 @@ export default function VenueSection() {
 
               <div className="aspect-video bg-gradient-to-br from-slate-100 to-slate-200 rounded-2xl border border-slate-300 flex flex-col items-center justify-center p-6 text-center space-y-2">
                 <MapPin className="w-8 h-8 text-red-600" />
-                <div className="font-extrabold text-slate-900 text-sm">Vadodara Convention Hub</div>
-                <div className="text-xs text-slate-500">Vadodara, Gujarat 390001, India</div>
+                <div className="font-extrabold text-slate-900 text-sm">{CONFERENCE_INFO.venueName}</div>
+                <div className="text-xs text-slate-500 max-w-xs leading-relaxed">
+                  {CONFERENCE_INFO.venueAddress}
+                </div>
                 <a
-                  href="https://maps.google.com/?q=Vadodara,Gujarat,India"
+                  href={CONFERENCE_INFO.venueMapUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="mt-2 text-xs font-bold text-red-600 hover:text-red-700 inline-flex items-center gap-1"

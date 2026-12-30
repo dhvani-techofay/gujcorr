@@ -77,6 +77,68 @@ export default function Hero({ onOpenRegister, onOpenCFP, onOpenSponsor }: HeroP
                 </p>
               </div>
 
+              {/* Official Organizers, Knowledge Partner & Media Partner Bar */}
+              <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition-shadow p-3.5 sm:px-5 sm:py-3.5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 sm:gap-3">
+                  {/* Organized By: AMPP Gujarat & IIM Baroda Chapter */}
+                  <div className="flex flex-col gap-1.5">
+                    <span className="text-[9.5px] font-extrabold uppercase tracking-widest text-slate-500">
+                      Organized By
+                    </span>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <img
+                        src="/images/partners/ampp-gujarat.png"
+                        alt="AMPP Gujarat Chapter"
+                        title="AMPP Gujarat Chapter"
+                        className="h-5 sm:h-6 w-auto object-contain"
+                      />
+                      <span className="h-6 w-px bg-slate-200 hidden xs:inline-block sm:inline-block" />
+                      <img
+                        src="/images/partners/iim-baroda.png"
+                        alt="The Indian Institute of Metals - Baroda Chapter"
+                        title="The Indian Institute of Metals (IIM) Baroda Chapter"
+                        className="h-10 sm:h-11 w-auto object-contain"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="hidden sm:block w-px self-stretch bg-slate-200/80 my-1" />
+
+                  {/* Knowledge Partner & Media Partner */}
+                  <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-5 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                    {/* Knowledge Partner: MSU Baroda */}
+                    <div className="flex flex-col items-start sm:items-center gap-1.5">
+                      <span className="text-[9.5px] font-extrabold uppercase tracking-widest text-teal-800">
+                        Knowledge Partner
+                      </span>
+                      <img
+                        src="/images/partners/msu-baroda.png"
+                        alt="The Maharaja Sayajirao University of Baroda"
+                        title="The Maharaja Sayajirao University of Baroda"
+                        className="h-11 sm:h-12 w-auto object-contain"
+                      />
+                    </div>
+
+                    <div className="w-px self-stretch bg-slate-200/80 my-1" />
+
+                    {/* Media Partner: IIM Metal News */}
+                    <div className="flex flex-col items-start sm:items-center gap-1.5">
+                      <span className="text-[9.5px] font-extrabold uppercase tracking-widest text-blue-800">
+                        Media Partner
+                      </span>
+                      <div className="rounded-lg overflow-hidden shadow-xs border border-blue-200/70 bg-blue-900">
+                        <img
+                          src="/images/partners/iim-metal-news.jpg"
+                          alt="IIM Metal News"
+                          title="IIM Metal News — Monthly Publication of The Indian Institute of Metals"
+                          className="h-9 sm:h-10 w-auto object-contain"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               {/* Metadata Pills */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div className="flex items-center gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
@@ -94,8 +156,8 @@ export default function Hero({ onOpenRegister, onOpenCFP, onOpenSponsor }: HeroP
                     <MapPin className="w-5 h-5" />
                   </div>
                   <div>
-                    <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Host City &amp; Venue</div>
-                    <div className="font-bold text-xs sm:text-sm text-slate-900">Vadodara, Gujarat, India</div>
+                    <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">Official Venue</div>
+                    <div className="font-bold text-xs sm:text-sm text-slate-900">Sir M. Visvesvaraya Auditorium, MSU Baroda</div>
                   </div>
                 </div>
               </div>
@@ -138,6 +200,10 @@ export default function Hero({ onOpenRegister, onOpenCFP, onOpenSponsor }: HeroP
                 <span className="text-slate-400">×</span>
                 <span className="text-teal-800 font-bold text-xs">
                   Knowledge Partner: The M.S. University of Baroda
+                </span>
+                <span className="text-slate-400">×</span>
+                <span className="text-blue-800 font-bold text-xs">
+                  Media Partner: IIM Metal News
                 </span>
               </div>
             </div>

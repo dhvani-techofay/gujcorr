@@ -418,7 +418,7 @@ export function getExhibitionBookedEmailHtml(data: {
   <body>
     <div class="card">
       <div class="header">
-        <div class="badge">Trade Expo &bull; Sarabhai Pavilion</div>
+        <div class="badge">Trade Expo &bull; Sir M. Visvesvaraya Auditorium, Vadodara</div>
         <h2 style="margin:0; font-size:22px;">Exhibition Stall Reservation</h2>
         <p style="margin:6px 0 0 0; font-size:12px; color:#fce7f3;">GUJCORR 2027 &bull; 18–20 February 2027 &bull; Vadodara</p>
       </div>

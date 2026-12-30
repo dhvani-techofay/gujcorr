@@ -135,7 +135,7 @@ export default function AdminPage() {
     conferenceName: 'GUJCORR 2027',
     tagline: 'Stronger Together: Uniting the Global Fight Against Corrosion',
     dates: '18th – 20th February 2027',
-    venue: 'Vadodara, Gujarat, India',
+    venue: 'Sir M. Visvesvaraya Auditorium, Faculty of Tech. & Engg. Kalabhavan, The M. S. University of Baroda, Vadodara, Gujarat, India',
     abstractDeadline: '5th January 2027',
     earlyBirdDeadline: '15th January 2027',
     organizerEmail: 'iim.barodachapter@gmail.com',

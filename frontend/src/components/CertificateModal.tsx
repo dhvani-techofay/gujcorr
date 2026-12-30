@@ -79,7 +79,7 @@ export default function CertificateModal({ isOpen, onClose, recipientName, role,
           )}
 
           <p className="text-[11px] text-slate-500 font-sans max-w-lg mx-auto">
-            held at Sarabhai Campus, The M.S. University of Baroda, Vadodara, Gujarat from 18th to 20th February 2027.
+            held at Sir M. Visvesvaraya Auditorium, Faculty of Tech. &amp; Engg. Kalabhavan, The M. S. University of Baroda, Vadodara, Gujarat from 18th to 20th February 2027.
           </p>
 
           {/* Signatures & Seal */}

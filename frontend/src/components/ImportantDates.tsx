@@ -24,7 +24,7 @@ export default function ImportantDates({ onOpenCFP, onOpenRegister }: ImportantD
     return {
       title: `GUJCORR 2027: ${item.title}`,
       description: `${item.description}\nCategory: ${item.category}\nOfficial Portal: https://www.gujcorr.org/`,
-      location: 'Vadodara, Gujarat, India',
+      location: CONFERENCE_INFO.venueAddress,
       startDate,
       endDate,
       timezone: 'Asia/Kolkata'

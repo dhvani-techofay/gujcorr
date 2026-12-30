@@ -35,7 +35,7 @@ export default function SchedulePage() {
           <div className="p-5 bg-slate-50 rounded-3xl border border-slate-200 text-center space-y-1">
             <MapPin className="w-5 h-5 text-teal-700 mx-auto" />
             <div className="text-xl font-extrabold text-slate-900">4 Parallel Halls</div>
-            <div className="text-xs text-slate-500 font-medium">Sarabhai Campus, Vadodara</div>
+            <div className="text-xs text-slate-500 font-medium">Sir M. Visvesvaraya Auditorium, MSU Baroda</div>
           </div>
 
           <div className="p-5 bg-slate-50 rounded-3xl border border-slate-200 text-center space-y-1">

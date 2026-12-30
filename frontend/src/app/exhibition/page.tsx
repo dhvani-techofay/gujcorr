@@ -82,7 +82,7 @@ export default function ExhibitionPage() {
               Interactive <span className="text-red-600">Exhibition Floor Plan</span>
             </h2>
             <p className="text-xs sm:text-sm text-slate-500">
-              Select your preferred booth location on the Sarabhai Pavilion floor grid below to check availability and reserve online.
+              Select your preferred booth location on the Sir M. Visvesvaraya Auditorium Expo floor grid below to check availability and reserve online.
             </p>
           </div>
 

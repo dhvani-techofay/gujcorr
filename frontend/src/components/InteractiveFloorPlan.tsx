@@ -404,7 +404,7 @@ export default function InteractiveFloorPlan() {
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pb-4 border-b border-slate-800">
           <div>
             <span className="text-[10px] font-black uppercase tracking-wider text-amber-400 bg-amber-950/80 px-2.5 py-0.5 rounded border border-amber-800">
-              Sarabhai Pavilion &bull; 18–20 Feb 2027
+              Sir M. Visvesvaraya Auditorium, MSU Baroda &bull; 18–20 Feb 2027
             </span>
             <h3 className="text-xl sm:text-2xl font-extrabold text-white mt-1">
               Industrial Technology Exhibition Arena

@@ -17,7 +17,7 @@ import {
   ExternalLink,
   Bell
 } from 'lucide-react';
-import { SPEAKERS, SYMPOSIA } from '../data/mockData';
+import { SPEAKERS, SYMPOSIA, CONFERENCE_INFO } from '../data/mockData';
 import { CalendarEventDetails, getGoogleCalendarUrl, downloadIcsFile } from '../lib/calendar';
 import CalendarModal from './CalendarModal';
 
@@ -356,7 +356,7 @@ export default function ConferenceSchedule() {
     return {
       title: `GUJCORR 2027: ${session.title}`,
       description: `${session.abstract || ''}\nSpeaker: ${session.speaker || 'Technical Committee'}\nSymposium: ${session.symposium || 'General Track'}`,
-      location: `${session.hall}, Sarabhai Campus, Vadodara, Gujarat, India`,
+      location: `${session.hall}, ${CONFERENCE_INFO.venueAddress}`,
       startDate: `${datePrefix}T${sH}${sM}00`,
       endDate: `${datePrefix}T${eH}${eM}00`,
       timezone: 'Asia/Kolkata'

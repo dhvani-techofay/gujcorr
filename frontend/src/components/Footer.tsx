@@ -39,7 +39,17 @@ export default function Footer() {
 
             <div className="text-[11px] text-slate-400 space-y-0.5">
               <div><strong>Dates:</strong> 18th – 20th February 2027</div>
-              <div><strong>Host City:</strong> Vadodara, Gujarat, India</div>
+              <div><strong>Venue:</strong> {CONFERENCE_INFO.venueAddress}</div>
+              <div>
+                <a
+                  href={CONFERENCE_INFO.venueMapUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-amber-300 hover:text-amber-200 hover:underline inline-flex items-center gap-1 font-semibold"
+                >
+                  <MapPin className="w-3 h-3" /> View Exact Venue on Google Maps
+                </a>
+              </div>
             </div>
           </div>
 

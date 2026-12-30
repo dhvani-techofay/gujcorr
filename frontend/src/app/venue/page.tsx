@@ -101,20 +101,30 @@ export default function VenuePage() {
                 Official Host Venue
               </span>
               <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight">
-                {CONFERENCE_INFO.venue}
+                {CONFERENCE_INFO.venueName}
               </h2>
               <div className="text-sm font-bold text-amber-400">
-                Sarabhai Convention Center &amp; Technology Arena
+                Faculty of Tech. &amp; Engg. Kalabhavan, The M. S. University of Baroda
               </div>
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
                 A world-class conference destination equipped with state-of-the-art acoustic auditoriums, technical breakout halls, and expansive exhibition space located in the vibrant hub of Vadodara.
               </p>
-              <div className="p-4 bg-slate-800/80 rounded-2xl border border-slate-700 text-xs space-y-1">
-                <div className="font-bold text-white flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-red-500 shrink-0" />
+              <div className="p-4 bg-slate-800/80 rounded-2xl border border-slate-700 text-xs space-y-2">
+                <div className="font-bold text-white flex items-start gap-1.5">
+                  <MapPin className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                   <span>{CONFERENCE_INFO.venueAddress}</span>
                 </div>
-                <div className="text-slate-400 pl-5">Near Kalabhavan / Faculty of Technology &amp; Engg</div>
+                <div className="pl-5">
+                  <a
+                    href={CONFERENCE_INFO.venueMapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-amber-400 hover:text-amber-300 font-bold hover:underline"
+                  >
+                    <span>Open Exact Location in Google Maps</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
               </div>
             </div>
 

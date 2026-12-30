@@ -142,7 +142,7 @@ function createInitialStore(): StoreData {
       fullName: 'AMPP Gujarat Global Conference & Expo on Corrosion',
       tagline: 'Stronger Together: Uniting the Global Fight Against Corrosion',
       dates: '18th – 20th February 2027',
-      venue: 'Vadodara, Gujarat, India',
+      venue: 'Sir M. Visvesvaraya Auditorium, Faculty of Tech. & Engg. Kalabhavan, The M. S. University of Baroda, Vadodara, Gujarat, India',
       organizer: 'AMPP Gujarat Chapter & The Indian Institute of Metals (IIM) Baroda Chapter',
       email: 'iim.barodachapter@gmail.com',
       phone: '+91 9988881674',
